@@ -32,8 +32,8 @@ import {
 } from 'recharts';
 
 const COLOR_PALETTE = [
-  '#557187', '#588276', '#AD6A6A', '#AE8C58', '#786E8E',
-  '#57828C', '#9E707D', '#768963', '#66748B', '#7B828D'
+  '#2563eb', '#10b981', '#e11d48', '#f59e0b', '#7c3aed',
+  '#0891b2', '#ec4899', '#65a30d', '#4f46e5', '#475569'
 ];
 
 function toLocalDateStr(d: Date): string {
@@ -435,11 +435,11 @@ export const ReportsTab: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Date Range Selector Bar */}
-      <div className="bg-white p-5 rounded-2xl shadow-sm border border-stone-200/80 space-y-4">
+      <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/90 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-              <Calendar className="w-5 h-5 text-[#4E6A85]" />
+              <Calendar className="w-5 h-5 text-blue-600" />
               Период отчета
             </h2>
             <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
@@ -454,8 +454,8 @@ export const ReportsTab: React.FC = () => {
               onClick={handlePresetMonth}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                 activePreset === 'month'
-                  ? 'bg-[#4A627A] text-white shadow-xs'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'bg-[#F3F4F6] text-slate-700 hover:bg-slate-200'
               }`}
             >
               Текущий месяц
@@ -465,8 +465,8 @@ export const ReportsTab: React.FC = () => {
               onClick={handlePresetLast30}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                 activePreset === 'last30'
-                  ? 'bg-[#4A627A] text-white shadow-xs'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'bg-[#F3F4F6] text-slate-700 hover:bg-slate-200'
               }`}
             >
               За 30 дней
@@ -476,8 +476,8 @@ export const ReportsTab: React.FC = () => {
               onClick={handlePresetAll}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                 activePreset === 'all'
-                  ? 'bg-[#4A627A] text-white shadow-xs'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'bg-[#F3F4F6] text-slate-700 hover:bg-slate-200'
               }`}
             >
               Все время
@@ -492,7 +492,7 @@ export const ReportsTab: React.FC = () => {
               type="date"
               value={startDate}
               onChange={e => setStartDate(e.target.value)}
-              className="w-full px-3.5 py-2 border border-slate-200 rounded-xl text-sm text-slate-800 bg-slate-50/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-300"
+              className="w-full px-3.5 py-2 border border-slate-200 rounded-xl text-sm text-slate-800 bg-[#F3F4F6]/60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
             />
           </div>
           <div>
@@ -501,18 +501,18 @@ export const ReportsTab: React.FC = () => {
               type="date"
               value={endDate}
               onChange={e => setEndDate(e.target.value)}
-              className="w-full px-3.5 py-2 border border-slate-200 rounded-xl text-sm text-slate-800 bg-slate-50/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-300"
+              className="w-full px-3.5 py-2 border border-slate-200 rounded-xl text-sm text-slate-800 bg-[#F3F4F6]/60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
             />
           </div>
         </div>
       </div>
 
       {/* ФИНАНСОВЫЕ ПОКАЗАТЕЛИ В ДИНАМИКЕ ПО МЕСЯЦАМ (Без всплывающего окна + Таблица на ширину страницы) */}
-      <div className="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-stone-200/80 space-y-4">
+      <div className="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200/90 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-              <BarChart3 className="w-5 h-5 text-[#4E6A85]" />
+              <BarChart3 className="w-5 h-5 text-blue-600" />
               Финансовые показатели в динамике по месяцам
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -533,15 +533,15 @@ export const ReportsTab: React.FC = () => {
               <XAxis dataKey="monthLabel" tick={{ fontSize: 11, fill: '#64748b' }} />
               <YAxis tick={{ fontSize: 11, fill: '#64748b' }} tickFormatter={(val) => `${Math.round(val / 1000)}k`} />
               <Legend verticalAlign="top" height={34} wrapperStyle={{ fontSize: '12px' }} />
-              <Bar dataKey="income" name="Доходы" fill="#588276" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="expense" name="Расходы" fill="#AD6A6A" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="income" name="Доходы" fill="#10b981" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="expense" name="Расходы" fill="#e11d48" radius={[4, 4, 0, 0]} />
               <Line
                 type="monotone"
                 dataKey="balance"
                 name="Чистый баланс"
-                stroke="#4E6A85"
+                stroke="#2563eb"
                 strokeWidth={2.5}
-                dot={{ r: 4, fill: '#4E6A85' }}
+                dot={{ r: 4, fill: '#2563eb' }}
               />
             </ComposedChart>
           </ResponsiveContainer>
@@ -556,7 +556,7 @@ export const ReportsTab: React.FC = () => {
           <div className="w-full overflow-hidden rounded-xl border border-slate-200/80">
             <table className="w-full table-fixed text-left text-[11px] sm:text-xs border-collapse tabular-nums">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/90 text-slate-600 font-semibold">
+                <tr className="border-b border-slate-200 bg-[#F3F4F6] text-slate-600 font-semibold">
                   <th className="py-2.5 px-2 sm:px-3 w-[22%]">Месяц</th>
                   <th className="py-2.5 px-1.5 sm:px-3 text-right w-[20%]">Доходы, ₸</th>
                   <th className="py-2.5 px-1.5 sm:px-3 text-right w-[20%]">Расходы, ₸</th>
@@ -570,19 +570,19 @@ export const ReportsTab: React.FC = () => {
                   const balanceDiff = prev ? m.balance - prev.balance : null;
 
                   return (
-                    <tr key={m.monthKey} className="hover:bg-slate-50/70 transition-colors">
+                    <tr key={m.monthKey} className="hover:bg-[#F8F9FA] transition-colors">
                       <td className="py-2.5 px-2 sm:px-3 font-semibold text-slate-900 capitalize truncate">
                         {m.monthLabel}
                       </td>
-                      <td className="py-2.5 px-1.5 sm:px-3 text-right font-semibold text-[#3D6B5E] whitespace-nowrap">
+                      <td className="py-2.5 px-1.5 sm:px-3 text-right font-semibold text-emerald-600 whitespace-nowrap">
                         +{m.income.toLocaleString('ru-RU')}
                       </td>
-                      <td className="py-2.5 px-1.5 sm:px-3 text-right font-semibold text-[#944B4B] whitespace-nowrap">
+                      <td className="py-2.5 px-1.5 sm:px-3 text-right font-semibold text-rose-600 whitespace-nowrap">
                         -{m.expense.toLocaleString('ru-RU')}
                       </td>
                       <td
                         className={`py-2.5 px-1.5 sm:px-3 text-right font-bold whitespace-nowrap ${
-                          m.balance >= 0 ? 'text-[#3D6B5E]' : 'text-[#944B4B]'
+                          m.balance >= 0 ? 'text-emerald-600' : 'text-rose-600'
                         }`}
                       >
                         {m.balance >= 0 ? `+${m.balance.toLocaleString('ru-RU')}` : m.balance.toLocaleString('ru-RU')}
@@ -591,7 +591,7 @@ export const ReportsTab: React.FC = () => {
                         {balanceDiff === null ? (
                           <span className="text-slate-300">—</span>
                         ) : (
-                          <span className={`font-semibold ${balanceDiff >= 0 ? 'text-[#3D6B5E]' : 'text-[#944B4B]'}`}>
+                          <span className={`font-semibold ${balanceDiff >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
                             {balanceDiff >= 0
                               ? `+${balanceDiff.toLocaleString('ru-RU')}`
                               : balanceDiff.toLocaleString('ru-RU')}
@@ -608,11 +608,11 @@ export const ReportsTab: React.FC = () => {
       </div>
 
       {/* ДИНАМИКА РАСХОДОВ/ДОХОДОВ ПО КАТЕГОРИЯМ: Вначале график и виджеты, ниже выбор категорий, без Помесячной сводки */}
-      <div className="bg-white p-5 rounded-2xl shadow-sm border border-stone-200/80 space-y-4">
+      <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/90 space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
             <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <TrendingUp className="w-5 h-5 text-[#4E6A85]" />
+              <TrendingUp className="w-5 h-5 text-blue-600" />
               Динамика {dynamicsType === 'expense' ? 'расходов' : 'доходов'} по категориям
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -621,13 +621,13 @@ export const ReportsTab: React.FC = () => {
           </div>
 
           {/* Type selector */}
-          <div className="flex bg-slate-100 p-1 rounded-xl text-xs font-semibold self-start md:self-auto">
+          <div className="flex bg-[#F3F4F6] p-1 rounded-xl text-xs font-semibold border border-slate-200/70 self-start md:self-auto">
             <button
               type="button"
               onClick={() => setDynamicsType('expense')}
               className={`px-3 py-1.5 rounded-lg transition-all whitespace-nowrap shrink-0 ${
                 dynamicsType === 'expense'
-                  ? 'bg-white text-[#944B4B] shadow-xs'
+                  ? 'bg-rose-600 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -638,7 +638,7 @@ export const ReportsTab: React.FC = () => {
               onClick={() => setDynamicsType('income')}
               className={`px-3 py-1.5 rounded-lg transition-all whitespace-nowrap shrink-0 ${
                 dynamicsType === 'income'
-                  ? 'bg-white text-[#3D6B5E] shadow-xs'
+                  ? 'bg-emerald-600 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -649,7 +649,7 @@ export const ReportsTab: React.FC = () => {
 
         {/* 1. Multi-Category Line Chart (FIRST) */}
         {selectedDynamicsCategories.length === 0 ? (
-          <div className="py-10 text-center text-slate-400 text-xs border border-dashed border-slate-200 rounded-xl">
+          <div className="py-10 text-center text-slate-400 text-xs bg-[#F3F4F6] border border-dashed border-slate-300 rounded-xl">
             Выберите хотя бы одну категорию ниже, чтобы построить линейный график динамики
           </div>
         ) : (
@@ -687,7 +687,7 @@ export const ReportsTab: React.FC = () => {
 
         {/* 2. Dynamics KPI Summary Widgets */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
-          <div className="bg-slate-50/80 p-3 rounded-xl border border-slate-200/70">
+          <div className="bg-[#F3F4F6] p-3 rounded-xl border border-slate-200/80">
             <span className="text-[11px] font-semibold text-slate-500">
               Всего (выбранные)
             </span>
@@ -696,36 +696,36 @@ export const ReportsTab: React.FC = () => {
             </p>
           </div>
 
-          <div className="bg-slate-50/80 p-3 rounded-xl border border-slate-200/70">
+          <div className="bg-[#F3F4F6] p-3 rounded-xl border border-slate-200/80">
             <span className="text-[11px] font-semibold text-slate-500">
               Среднемесячно
             </span>
-            <p className="text-base font-bold text-[#4E6A85] mt-0.5 tabular-nums">
+            <p className="text-base font-bold text-blue-600 mt-0.5 tabular-nums">
               {categoryStats.average.toLocaleString('ru-RU')} ₸ / мес
             </p>
           </div>
 
-          <div className="bg-slate-50/80 p-3 rounded-xl border border-slate-200/70">
+          <div className="bg-[#F3F4F6] p-3 rounded-xl border border-slate-200/80">
             <span className="text-[11px] font-semibold text-slate-500">
               Пиковый месяц
             </span>
-            <p className="text-base font-bold text-[#944B4B] mt-0.5 tabular-nums">
+            <p className="text-base font-bold text-rose-600 mt-0.5 tabular-nums">
               {categoryStats.max.toLocaleString('ru-RU')} ₸
             </p>
           </div>
 
-          <div className="bg-slate-50/80 p-3 rounded-xl border border-slate-200/70">
+          <div className="bg-[#F3F4F6] p-3 rounded-xl border border-slate-200/80">
             <span className="text-[11px] font-semibold text-slate-500">
               К пред. месяцу
             </span>
             <div className="flex items-center gap-1 mt-0.5 tabular-nums">
               {categoryStats.changeDiff > 0 ? (
-                <span className="text-xs font-bold text-[#944B4B] flex items-center">
+                <span className="text-xs font-bold text-rose-600 flex items-center">
                   <ArrowUpRight className="w-3.5 h-3.5" />
                   +{categoryStats.changePercent}% (+{categoryStats.changeDiff.toLocaleString('ru-RU')} ₸)
                 </span>
               ) : categoryStats.changeDiff < 0 ? (
-                <span className="text-xs font-bold text-[#3D6B5E] flex items-center">
+                <span className="text-xs font-bold text-emerald-600 flex items-center">
                   <ArrowDownRight className="w-3.5 h-3.5" />
                   {categoryStats.changePercent}% ({categoryStats.changeDiff.toLocaleString('ru-RU')} ₸)
                 </span>
@@ -746,14 +746,14 @@ export const ReportsTab: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setSelectedDynamicsCategories(availableDynamicsCategories.map(c => c.name))}
-                className="text-[#4E6A85] hover:underline font-semibold"
+                className="text-blue-600 hover:underline font-semibold"
               >
                 Выбрать все
               </button>
               <button
                 type="button"
                 onClick={() => setSelectedDynamicsCategories([])}
-                className="text-slate-500 hover:text-[#944B4B] hover:underline font-medium"
+                className="text-slate-500 hover:text-rose-600 hover:underline font-medium"
               >
                 Сбросить
               </button>
@@ -771,12 +771,12 @@ export const ReportsTab: React.FC = () => {
                   onClick={() => toggleDynamicsCategory(cat.name)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                     isSelected
-                      ? 'bg-slate-800 text-white border-slate-800 shadow-xs'
-                      : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
+                      ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                      : 'bg-[#F3F4F6] text-slate-700 border-slate-200 hover:border-blue-400'
                   }`}
                 >
                   <span
-                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    className={`w-2.5 h-2.5 rounded-full shrink-0 ${isSelected ? 'ring-1 ring-white/80' : ''}`}
                     style={{ backgroundColor: lineColor }}
                   />
                   <span>{cat.name}</span>
@@ -789,11 +789,11 @@ export const ReportsTab: React.FC = () => {
 
       {/* ИСТОЧНИКИ ДОХОДА ПО МЕСЯЦАМ (без всплывающего окна) & СТРУКТУРА РАСХОДОВ */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 bg-white p-5 rounded-2xl shadow-sm border border-stone-200/80 space-y-4">
+        <div className="lg:col-span-2 bg-white p-5 rounded-2xl shadow-sm border border-slate-200/90 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <Coins className="w-5 h-5 text-[#4B7F71]" />
+                <Coins className="w-5 h-5 text-emerald-600" />
                 Источники дохода по месяцам (накопительный график)
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
@@ -806,7 +806,7 @@ export const ReportsTab: React.FC = () => {
           </div>
 
           {incomeSourcesMonthlyData.length === 0 || incomeSourceCategories.length === 0 ? (
-            <div className="h-64 flex items-center justify-center text-slate-400 text-xs border border-dashed border-slate-200 rounded-xl">
+            <div className="h-64 flex items-center justify-center text-slate-400 text-xs bg-[#F3F4F6] border border-dashed border-slate-300 rounded-xl">
               За выбранный период доходов нет
             </div>
           ) : (
@@ -846,51 +846,51 @@ export const ReportsTab: React.FC = () => {
         </div>
 
         {/* Категории расходов: Базовые / Рост / Утечки */}
-        <div className="bg-white p-5 rounded-2xl shadow-sm border border-stone-200/80 space-y-4">
+        <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/90 space-y-4">
           <div className="flex justify-between items-center">
             <span className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <ShieldCheck className="w-5 h-5 text-[#4E6A85]" />
+              <ShieldCheck className="w-5 h-5 text-blue-600" />
               Структура расходов
             </span>
-            <span className="text-xs font-semibold text-[#4E6A85] tabular-nums">{basicPercent}% базовые</span>
+            <span className="text-xs font-semibold text-blue-600 tabular-nums">{basicPercent}% базовые</span>
           </div>
 
           <div className="h-2.5 w-full bg-slate-200 rounded-full overflow-hidden flex">
             <div
-              className="bg-[#557187] h-full transition-all duration-500"
+              className="bg-blue-600 h-full transition-all duration-500"
               style={{ width: `${basicPercent}%` }}
               title={`Базовые: ${basicPercent}%`}
             />
             <div
-              className="bg-[#588276] h-full transition-all duration-500"
+              className="bg-emerald-500 h-full transition-all duration-500"
               style={{ width: `${growthPercent}%` }}
               title={`Рост: ${growthPercent}%`}
             />
             <div
-              className="bg-[#AD6A6A] h-full transition-all duration-500"
+              className="bg-rose-500 h-full transition-all duration-500"
               style={{ width: `${leakPercent}%` }}
               title={`Утечки: ${leakPercent}%`}
             />
           </div>
 
           <div className="space-y-2 text-xs pt-1 tabular-nums">
-            <div className="bg-slate-50/80 p-2.5 rounded-xl border border-slate-200/70 flex items-center justify-between">
+            <div className="bg-[#F3F4F6] p-2.5 rounded-xl border border-slate-200/80 flex items-center justify-between">
               <span className="text-slate-700 flex items-center gap-1.5 font-medium">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#557187]" /> Базовые обязательства
+                <ShieldCheck className="w-3.5 h-3.5 text-blue-600" /> Базовые обязательства
               </span>
               <span className="font-bold text-slate-900">{basicExpense.toLocaleString('ru-RU')} ₸ ({basicPercent}%)</span>
             </div>
-            <div className="bg-slate-50/80 p-2.5 rounded-xl border border-slate-200/70 flex items-center justify-between">
+            <div className="bg-[#F3F4F6] p-2.5 rounded-xl border border-slate-200/80 flex items-center justify-between">
               <span className="text-slate-700 flex items-center gap-1.5 font-medium">
-                <Rocket className="w-3.5 h-3.5 text-[#588276]" /> Инвестиции в рост
+                <Rocket className="w-3.5 h-3.5 text-emerald-600" /> Инвестиции в рост
               </span>
-              <span className="font-bold text-[#3D6B5E]">{growthExpense.toLocaleString('ru-RU')} ₸ ({growthPercent}%)</span>
+              <span className="font-bold text-emerald-600">{growthExpense.toLocaleString('ru-RU')} ₸ ({growthPercent}%)</span>
             </div>
-            <div className="bg-slate-50/80 p-2.5 rounded-xl border border-slate-200/70 flex items-center justify-between">
+            <div className="bg-[#F3F4F6] p-2.5 rounded-xl border border-slate-200/80 flex items-center justify-between">
               <span className="text-slate-700 flex items-center gap-1.5 font-medium">
-                <Flame className="w-3.5 h-3.5 text-[#AD6A6A]" /> Утечки (лишнее)
+                <Flame className="w-3.5 h-3.5 text-rose-600" /> Утечки (лишнее)
               </span>
-              <span className="font-bold text-[#944B4B]">{leakExpense.toLocaleString('ru-RU')} ₸ ({leakPercent}%)</span>
+              <span className="font-bold text-rose-600">{leakExpense.toLocaleString('ru-RU')} ₸ ({leakPercent}%)</span>
             </div>
           </div>
 
@@ -903,14 +903,14 @@ export const ReportsTab: React.FC = () => {
       {/* Charts Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Category Breakdown Pie Chart */}
-        <div className="bg-white p-5 rounded-2xl shadow-sm border border-stone-200/80 space-y-4">
+        <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/90 space-y-4">
           <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-            <PieIcon className="w-5 h-5 text-[#4E6A85]" />
+            <PieIcon className="w-5 h-5 text-blue-600" />
             Структура расходов по категориям
           </h3>
 
           {categoryChartData.length === 0 ? (
-            <div className="h-64 flex items-center justify-center text-slate-400 text-sm border-2 border-dashed border-slate-100 rounded-xl">
+            <div className="h-64 flex items-center justify-center text-slate-400 text-sm bg-[#F3F4F6] border border-dashed border-slate-300 rounded-xl">
               За выбранный период расходов нет
             </div>
           ) : (
@@ -964,14 +964,14 @@ export const ReportsTab: React.FC = () => {
         </div>
 
         {/* Monthly Bar Chart */}
-        <div className="bg-white p-5 rounded-2xl shadow-sm border border-stone-200/80 space-y-4">
+        <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/90 space-y-4">
           <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-            <BarChart3 className="w-5 h-5 text-[#4E6A85]" />
+            <BarChart3 className="w-5 h-5 text-blue-600" />
             Динамика по месяцам (Доходы / Расходы)
           </h3>
 
           {monthlyChartData.length === 0 ? (
-            <div className="h-64 flex items-center justify-center text-slate-400 text-sm border-2 border-dashed border-slate-100 rounded-xl">
+            <div className="h-64 flex items-center justify-center text-slate-400 text-sm bg-[#F3F4F6] border border-dashed border-slate-300 rounded-xl">
               Нет данных для отображения графика
             </div>
           ) : (
@@ -983,8 +983,8 @@ export const ReportsTab: React.FC = () => {
                   <YAxis tick={{ fontSize: 11, fill: '#64748b' }} />
                   <Tooltip formatter={(val: number) => [`${val.toLocaleString('ru-RU')} ₸`]} />
                   <Legend />
-                  <Bar dataKey="income" name="Доходы" fill="#588276" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="expense" name="Расходы" fill="#AD6A6A" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="income" name="Доходы" fill="#10b981" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="expense" name="Расходы" fill="#e11d48" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -993,14 +993,14 @@ export const ReportsTab: React.FC = () => {
       </div>
 
       {/* Export Button Section */}
-      <div className="bg-white p-6 rounded-2xl shadow-sm border border-stone-200/80 text-center space-y-3">
+      <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/90 text-center space-y-3">
         <h3 className="font-bold text-slate-900">Выгрузка отчета</h3>
         <p className="text-xs text-slate-500 max-w-md mx-auto">
           Скачайте выбранные транзакции с категориями расходов и источниками доходов в формате CSV для сохранения на диске или открытия в Excel и Google Таблицах.
         </p>
         <button
           onClick={exportCSV}
-          className="w-full sm:w-auto px-8 py-3 bg-[#4B7F71] hover:bg-[#3F6B5F] text-white font-semibold rounded-xl shadow-xs transition-all flex items-center justify-center gap-2 mx-auto active:scale-95"
+          className="w-full sm:w-auto px-8 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl shadow-xs transition-all flex items-center justify-center gap-2 mx-auto active:scale-95"
         >
           <Download className="w-4 h-4" />
           Скачать подробный отчет (CSV)

@@ -13,8 +13,7 @@ import {
   ChevronUp,
   X,
   PiggyBank,
-  Layers,
-  Wallet
+  Layers
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -29,13 +28,13 @@ import {
 } from 'recharts';
 
 const GOAL_COLORS = [
-  '#557187',
-  '#588276',
-  '#786E8E',
-  '#AE8C58',
-  '#AD6A6A',
-  '#57828C',
-  '#9E707D'
+  '#2563eb',
+  '#10b981',
+  '#7c3aed',
+  '#f59e0b',
+  '#e11d48',
+  '#0891b2',
+  '#ec4899'
 ];
 
 function getCurrentMonthStr(): string {
@@ -173,7 +172,6 @@ export const GoalsTab: React.FC = () => {
   const currentMonth = getCurrentMonthStr();
   const [goals, setGoals] = useState<FinancialGoal[]>([]);
   const [expandedGoalId, setExpandedGoalId] = useState<number | null>(null);
-  const [showConsolidated, setShowConsolidated] = useState<boolean>(true);
 
   // Add / Edit Goal Modal
   const [isGoalModalOpen, setIsGoalModalOpen] = useState(false);
@@ -239,45 +237,6 @@ export const GoalsTab: React.FC = () => {
       overallProgress
     };
   }, [goals, goalsWithSchedule]);
-
-  // Consolidated Monthly Decomposition across all goals
-  const consolidatedSchedule = useMemo(() => {
-    if (goalsWithSchedule.length === 0) return [];
-    const monthSet = new Set<string>();
-    goalsWithSchedule.forEach(item => {
-      item.schedule.rows.forEach(r => monthSet.add(r.month));
-    });
-    const sortedMonths = Array.from(monthSet).sort();
-
-    return sortedMonths.map(mKey => {
-      let totalPlanned = 0;
-      let totalActual = 0;
-      const byGoal: { goalId?: number; title: string; color: string; planned: number; actual: number }[] = [];
-
-      goalsWithSchedule.forEach(({ goal, schedule }) => {
-        const row = schedule.rows.find(r => r.month === mKey);
-        if (row) {
-          totalPlanned += row.plannedContribution;
-          totalActual += row.actualContribution;
-          byGoal.push({
-            goalId: goal.id,
-            title: goal.title,
-            color: goal.color || GOAL_COLORS[0],
-            planned: row.plannedContribution,
-            actual: row.actualContribution
-          });
-        }
-      });
-
-      return {
-        month: mKey,
-        monthLabel: formatMonthLabel(mKey),
-        totalPlanned,
-        totalActual,
-        byGoal
-      };
-    });
-  }, [goalsWithSchedule]);
 
   // Live preview in Add/Edit Modal
   const modalPreview = useMemo(() => {
@@ -440,10 +399,10 @@ export const GoalsTab: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* 1. HEADER & ACTION */}
-      <div className="bg-white p-5 rounded-2xl shadow-sm border border-stone-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            <Target className="w-6 h-6 text-[#4E6A85]" />
+            <Target className="w-6 h-6 text-blue-600" />
             Финансовые цели и декомпозиция по месяцам
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -454,7 +413,7 @@ export const GoalsTab: React.FC = () => {
         <button
           type="button"
           onClick={openCreateModal}
-          className="px-4 py-2.5 min-h-[44px] bg-[#4A627A] hover:bg-[#3D5268] active:scale-[0.98] text-white text-xs sm:text-sm font-semibold rounded-xl shadow-xs transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+          className="px-4 py-2.5 min-h-[44px] bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white text-xs sm:text-sm font-semibold rounded-xl shadow-xs transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
         >
           <Plus className="w-4 h-4" />
           <span>Новая цель</span>
@@ -463,7 +422,7 @@ export const GoalsTab: React.FC = () => {
 
       {/* 2. OVERVIEW KPI STRIP */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 tabular-nums">
-        <div className="bg-white p-4 rounded-2xl shadow-sm border border-stone-200/80 space-y-1">
+        <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/90 space-y-1">
           <span className="text-xs font-medium text-slate-500">Общий бюджет целей</span>
           <p className="text-xl font-bold text-slate-900">{kpiStats.totalTarget.toLocaleString('ru-RU')} ₸</p>
           <div className="text-xs text-slate-400">
@@ -471,31 +430,31 @@ export const GoalsTab: React.FC = () => {
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl shadow-sm border border-stone-200/80 space-y-1">
+        <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/90 space-y-1">
           <span className="text-xs font-medium text-slate-500">Накоплено по целям</span>
-          <p className="text-xl font-bold text-[#3D6B5E]">{kpiStats.totalSaved.toLocaleString('ru-RU')} ₸</p>
+          <p className="text-xl font-bold text-emerald-600">{kpiStats.totalSaved.toLocaleString('ru-RU')} ₸</p>
           <div className="text-xs text-slate-500">
             Прогресс: <strong className="text-slate-900">{kpiStats.overallProgress.toFixed(1)}%</strong>
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl shadow-sm border border-stone-200/80 space-y-1">
+        <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/90 space-y-1">
           <span className="text-xs font-medium text-slate-500">Осталось накопить</span>
           <p className="text-xl font-bold text-slate-900">{kpiStats.totalRemaining.toLocaleString('ru-RU')} ₸</p>
           <div className="text-xs text-slate-400">До выполнения всех планов</div>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl shadow-sm border border-stone-200/80 space-y-1">
+        <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/90 space-y-1">
           <span className="text-xs font-medium text-slate-500">План отчислений в месяц</span>
-          <p className="text-xl font-bold text-[#4E6A85]">{kpiStats.monthlyCommitment.toLocaleString('ru-RU')} ₸/мес</p>
+          <p className="text-xl font-bold text-blue-600">{kpiStats.monthlyCommitment.toLocaleString('ru-RU')} ₸/мес</p>
           <div className="text-xs text-slate-400">Суммарно по активным целям</div>
         </div>
       </div>
 
       {/* 3. GOALS LIST WITH EXPANDABLE MONTHLY DECOMPOSITION */}
       {goalsWithSchedule.length === 0 ? (
-        <div className="bg-white rounded-2xl p-8 sm:p-12 border border-dashed border-gray-300 text-center space-y-4">
-          <div className="w-14 h-14 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mx-auto">
+        <div className="bg-white rounded-2xl p-8 sm:p-12 border border-dashed border-slate-300 text-center space-y-4">
+          <div className="w-14 h-14 bg-[#F3F4F6] text-blue-600 rounded-2xl flex items-center justify-center mx-auto border border-slate-200">
             <Target className="w-7 h-7" />
           </div>
           <div className="max-w-md mx-auto space-y-1">
@@ -526,7 +485,7 @@ export const GoalsTab: React.FC = () => {
             return (
               <div
                 key={goal.id}
-                className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden"
+                className="bg-white rounded-2xl shadow-sm border border-slate-200/90 overflow-hidden"
               >
                 {/* Goal Summary Header */}
                 <div className="p-5 space-y-4">
@@ -568,7 +527,7 @@ export const GoalsTab: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => openContribModal(goal, currentMonth, schedule.adaptiveMonthlyNeeded)}
-                        className="px-3.5 py-2 min-h-[40px] bg-[#4B7F71] hover:bg-[#3F6B5F] text-white text-xs font-semibold rounded-xl transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                        className="px-3.5 py-2 min-h-[40px] bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl transition-colors shadow-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                       >
                         <PiggyBank className="w-3.5 h-3.5" />
                         <span>Пополнить</span>
@@ -577,9 +536,9 @@ export const GoalsTab: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setExpandedGoalId(isExpanded ? null : (goal.id ?? null))}
-                        className="px-3 py-2 min-h-[40px] bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold rounded-xl transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                        className="px-3 py-2 min-h-[40px] bg-[#F3F4F6] hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs font-semibold rounded-xl transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                       >
-                        <Layers className="w-3.5 h-3.5 text-[#4E6A85]" />
+                        <Layers className="w-3.5 h-3.5 text-blue-600" />
                         <span>Декомпозиция</span>
                         {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                       </button>
@@ -587,7 +546,7 @@ export const GoalsTab: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => openEditModal(goal)}
-                        className="p-2 min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-500 hover:text-[#4E6A85] hover:bg-slate-100 rounded-xl transition-colors"
+                        className="p-2 min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-500 hover:text-blue-600 hover:bg-[#F3F4F6] rounded-xl transition-colors"
                         title="Редактировать цель"
                       >
                         <Pencil className="w-4 h-4" />
@@ -596,7 +555,7 @@ export const GoalsTab: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setDeleteGoalTarget(goal)}
-                        className="p-2 min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-500 hover:text-[#944B4B] hover:bg-[#F8EFEF] rounded-xl transition-colors"
+                        className="p-2 min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-500 hover:text-rose-600 hover:bg-[#F3F4F6] rounded-xl transition-colors"
                         title="Удалить цель"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -615,12 +574,12 @@ export const GoalsTab: React.FC = () => {
                       </span>
                       <span className="font-bold text-slate-900">{progressPct.toFixed(1)}%</span>
                     </div>
-                    <div className="h-2.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                    <div className="h-2.5 w-full bg-slate-200 rounded-full overflow-hidden">
                       <div
                         className="h-full rounded-full transition-all duration-500"
                         style={{
                           width: `${progressPct}%`,
-                          backgroundColor: isDone ? '#588276' : accentColor
+                          backgroundColor: isDone ? '#10b981' : accentColor
                         }}
                       />
                     </div>
@@ -629,11 +588,11 @@ export const GoalsTab: React.FC = () => {
 
                 {/* Expanded Monthly Decomposition Panel */}
                 {isExpanded && (
-                  <div className="border-t border-slate-100 bg-slate-50/50 p-5 space-y-5">
+                  <div className="border-t border-slate-200 bg-[#F3F4F6] p-5 space-y-5">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div>
                         <h4 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                          <Calendar className="w-4 h-4 text-[#4E6A85]" />
+                          <Calendar className="w-4 h-4 text-blue-600" />
                           Декомпозиция цели по месяцам
                         </h4>
                         <p className="text-xs text-slate-500">
@@ -667,14 +626,14 @@ export const GoalsTab: React.FC = () => {
                               <Bar
                                 dataKey="actualContribution"
                                 name="Факт внесено в месяц"
-                                fill="#588276"
+                                fill="#10b981"
                                 radius={[4, 4, 0, 0]}
                               />
                               <Line
                                 type="monotone"
                                 dataKey="plannedCumulative"
                                 name="Плановый итог"
-                                stroke="#557187"
+                                stroke="#2563eb"
                                 strokeWidth={2}
                                 dot={false}
                               />
@@ -697,7 +656,7 @@ export const GoalsTab: React.FC = () => {
                       <div className="overflow-x-auto">
                         <table className="w-full text-left text-xs sm:text-sm border-collapse tabular-nums">
                           <thead>
-                            <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold text-xs">
+                            <tr className="border-b border-slate-200 bg-[#F3F4F6] text-slate-600 font-semibold text-xs">
                               <th className="py-3 px-4">Месяц</th>
                               <th className="py-3 px-4">План на месяц</th>
                               <th className="py-3 px-4">Факт внесено</th>
@@ -708,7 +667,7 @@ export const GoalsTab: React.FC = () => {
                           </thead>
                           <tbody className="divide-y divide-slate-100">
                             {schedule.rows.map(row => (
-                              <tr key={row.month} className="hover:bg-slate-50/70 transition-colors">
+                              <tr key={row.month} className="hover:bg-[#F8F9FA] transition-colors">
                                 <td className="py-3 px-4 font-semibold text-slate-900 capitalize">
                                   {row.monthLabel}
                                   {row.month === currentMonth && (
@@ -719,7 +678,7 @@ export const GoalsTab: React.FC = () => {
                                   {row.plannedContribution.toLocaleString('ru-RU')} ₸
                                 </td>
                                 <td className="py-3 px-4">
-                                  <div className="font-bold text-emerald-700">
+                                  <div className="font-bold text-emerald-600">
                                     {row.actualContribution.toLocaleString('ru-RU')} ₸
                                   </div>
                                   {row.contributionsInMonth.length > 0 && (
@@ -748,10 +707,30 @@ export const GoalsTab: React.FC = () => {
                                   <span className="text-slate-400 ml-1">({row.progressPercent}%)</span>
                                 </td>
                                 <td className="py-3 px-4 text-xs font-semibold">
-                                  {row.status === 'done' && <span className="text-emerald-700">Выполнен</span>}
-                                  {row.status === 'in_progress' && <span className="text-blue-700">В работе</span>}
-                                  {row.status === 'behind' && <span className="text-rose-700">Отставание</span>}
-                                  {row.status === 'upcoming' && <span className="text-slate-500">Запланирован</span>}
+                                  {row.status === 'done' && (
+                                    <span className="inline-flex items-center gap-1.5 text-emerald-600">
+                                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-200 shrink-0" />
+                                      Выполнен
+                                    </span>
+                                  )}
+                                  {row.status === 'in_progress' && (
+                                    <span className="inline-flex items-center gap-1.5 text-blue-600">
+                                      <span className="w-2.5 h-2.5 rounded-full bg-blue-500 ring-2 ring-blue-200 shrink-0" />
+                                      В работе
+                                    </span>
+                                  )}
+                                  {row.status === 'behind' && (
+                                    <span className="inline-flex items-center gap-1.5 text-rose-600">
+                                      <span className="w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-rose-200 shrink-0" />
+                                      Отставание
+                                    </span>
+                                  )}
+                                  {row.status === 'upcoming' && (
+                                    <span className="inline-flex items-center gap-1.5 text-slate-500">
+                                      <span className="w-2.5 h-2.5 rounded-full bg-slate-400 shrink-0" />
+                                      Запланирован
+                                    </span>
+                                  )}
                                 </td>
                                 <td className="py-3 px-4 text-right">
                                   <button
@@ -779,74 +758,6 @@ export const GoalsTab: React.FC = () => {
               </div>
             );
           })}
-        </div>
-      )}
-
-      {/* 4. CONSOLIDATED MONTHLY DECOMPOSITION ACROSS ALL GOALS */}
-      {consolidatedSchedule.length > 0 && (
-        <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
-                <Wallet className="w-5 h-5 text-indigo-600" />
-                Сводный ежемесячный план по всем целям
-              </h3>
-              <p className="text-xs text-gray-500 mt-0.5">
-                Сколько суммарно требуется откладывать каждый месяц на все активные цели
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowConsolidated(!showConsolidated)}
-              className="text-xs font-semibold text-blue-600 hover:underline self-start sm:self-auto"
-            >
-              {showConsolidated ? 'Свернуть таблицу' : 'Показать таблицу'}
-            </button>
-          </div>
-
-          {showConsolidated && (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs sm:text-sm border-collapse tabular-nums">
-                <thead>
-                  <tr className="border-b border-gray-200 bg-gray-50/70 text-gray-600 font-semibold text-xs">
-                    <th className="py-3 px-4">Месяц</th>
-                    <th className="py-3 px-4">Разбивка по целям</th>
-                    <th className="py-3 px-4">Итого план в месяц</th>
-                    <th className="py-3 px-4 text-right">Факт внесено</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100">
-                  {consolidatedSchedule.map(row => (
-                    <tr key={row.month} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3 px-4 font-bold text-gray-900 capitalize whitespace-nowrap">
-                        {row.monthLabel}
-                      </td>
-                      <td className="py-3 px-4 text-xs text-slate-600">
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                          {row.byGoal.map((bg, i) => (
-                            <span key={`${row.month}-${bg.goalId || i}`} className="inline-flex items-center gap-1.5">
-                              <span
-                                className="w-2 h-2 rounded-full shrink-0"
-                                style={{ backgroundColor: bg.color }}
-                              />
-                              <span>{bg.title}:</span>
-                              <strong className="text-slate-900">{bg.planned.toLocaleString('ru-RU')} ₸</strong>
-                            </span>
-                          ))}
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 font-bold text-blue-700 whitespace-nowrap">
-                        {row.totalPlanned.toLocaleString('ru-RU')} ₸
-                      </td>
-                      <td className="py-3 px-4 font-bold text-emerald-700 text-right whitespace-nowrap">
-                        {row.totalActual.toLocaleString('ru-RU')} ₸
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
         </div>
       )}
 
@@ -1003,7 +914,7 @@ export const GoalsTab: React.FC = () => {
               </div>
 
               {/* Live Monthly Decomposition Preview */}
-              <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1 text-xs tabular-nums">
+              <div className="p-3.5 bg-[#F3F4F6] border border-slate-200 rounded-xl space-y-1 text-xs tabular-nums">
                 <div className="font-bold text-slate-800 flex items-center gap-1.5">
                   <TrendingUp className="w-4 h-4 text-blue-600" />
                   Предварительный расчёт декомпозиции

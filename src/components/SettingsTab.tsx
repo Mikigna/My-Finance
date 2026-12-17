@@ -218,7 +218,7 @@ export const SettingsTab: React.FC = () => {
       )}
 
       {/* Local-First Architecture Badge */}
-      <div className="bg-gradient-to-br from-slate-900 to-blue-950 text-white p-5 rounded-2xl shadow-sm border border-slate-800 space-y-2">
+      <div className="bg-[#2B333E] text-white p-5 rounded-2xl shadow-sm border border-slate-700/60 space-y-2">
         <div className="flex items-center gap-2 text-emerald-400 text-xs font-bold uppercase tracking-wider">
           <ShieldCheck className="w-4 h-4" />
           100% Local-First Архитектура
@@ -231,7 +231,7 @@ export const SettingsTab: React.FC = () => {
       </div>
 
       {/* Backup & Data Management */}
-      <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 space-y-4">
+      <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/90 space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-bold text-gray-900 flex items-center gap-2">
             <HardDrive className="w-5 h-5 text-blue-600" />
@@ -242,7 +242,7 @@ export const SettingsTab: React.FC = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Export Box */}
-          <div className="p-4 border border-gray-100 rounded-xl bg-gray-50 flex flex-col justify-between gap-3">
+          <div className="p-4 border border-slate-200/80 rounded-xl bg-[#F3F4F6] flex flex-col justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
                 <FileJson className="w-4 h-4 text-blue-600" />
@@ -255,15 +255,15 @@ export const SettingsTab: React.FC = () => {
             <button
               onClick={handleExport}
               disabled={isProcessing}
-              className="py-2.5 px-4 bg-gray-900 hover:bg-gray-800 active:scale-[0.98] text-white font-medium rounded-xl text-xs transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+              className="py-2.5 px-4 bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-semibold rounded-xl text-xs transition-all flex items-center justify-center gap-2 shadow-xs disabled:opacity-50"
             >
-              <Download className="w-4 h-4 text-blue-400" />
+              <Download className="w-4 h-4 text-white" />
               Скачать резервную копию (.json)
             </button>
           </div>
 
           {/* Import Box */}
-          <div className="p-4 border border-gray-100 rounded-xl bg-gray-50 flex flex-col justify-between gap-3">
+          <div className="p-4 border border-slate-200/80 rounded-xl bg-[#F3F4F6] flex flex-col justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
                 <RefreshCw className="w-4 h-4 text-emerald-600" />
@@ -273,8 +273,8 @@ export const SettingsTab: React.FC = () => {
                 Загрузите ранее экспортированный файл .json для переноса на новый телефон, планшет или другой браузер.
               </p>
             </div>
-            <label className="py-2.5 px-4 bg-white border border-gray-300 hover:bg-gray-100 active:scale-[0.98] text-gray-800 font-semibold rounded-xl text-xs transition-all cursor-pointer flex items-center justify-center gap-2">
-              <Upload className="w-4 h-4 text-emerald-600" />
+            <label className="py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-semibold rounded-xl text-xs transition-all cursor-pointer flex items-center justify-center gap-2 shadow-xs">
+              <Upload className="w-4 h-4 text-white" />
               Восстановить из файла (.json)
               <input 
                 type="file" 
@@ -351,7 +351,7 @@ export const SettingsTab: React.FC = () => {
       </div>
 
       {/* Categories Section */}
-      <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 space-y-4">
+      <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/90 space-y-4">
         <h2 className="text-base font-bold text-gray-900 flex items-center gap-2">
           <Tag className="w-5 h-5 text-blue-600" />
           Управление Категориями
@@ -362,7 +362,7 @@ export const SettingsTab: React.FC = () => {
           <select
             value={newCatType}
             onChange={e => setNewCatType(e.target.value as 'expense' | 'income')}
-            className="px-3 py-2 border border-gray-200 rounded-xl text-xs font-semibold bg-gray-50 text-gray-700"
+            className="px-3 py-2 border border-slate-200 rounded-xl text-xs font-semibold bg-[#F3F4F6] text-gray-700"
           >
             <option value="expense">Расход</option>
             <option value="income">Доход</option>
@@ -372,7 +372,7 @@ export const SettingsTab: React.FC = () => {
             placeholder="Название новой категории..."
             value={newCatName}
             onChange={e => setNewCatName(e.target.value)}
-            className="flex-1 px-3.5 py-2 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500"
+            className="flex-1 px-3.5 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500"
             required
           />
           <button
@@ -393,7 +393,7 @@ export const SettingsTab: React.FC = () => {
                 .map(c => (
                   <div
                     key={c.id}
-                    className="flex justify-between items-center gap-2 p-2.5 bg-gray-50 rounded-xl border border-gray-100 text-sm font-medium"
+                    className="flex justify-between items-center gap-2 p-2.5 bg-[#F3F4F6] rounded-xl border border-slate-200/70 text-sm font-medium"
                   >
                     <span className="text-gray-800 truncate">{c.name}</span>
                     {confirmDeleteCatId === c.id ? (
@@ -436,7 +436,7 @@ export const SettingsTab: React.FC = () => {
                 .map(c => (
                   <div
                     key={c.id}
-                    className="flex justify-between items-center gap-2 p-2.5 bg-gray-50 rounded-xl border border-gray-100 text-sm font-medium"
+                    className="flex justify-between items-center gap-2 p-2.5 bg-[#F3F4F6] rounded-xl border border-slate-200/70 text-sm font-medium"
                   >
                     <span className="text-gray-800 truncate">{c.name}</span>
                     {confirmDeleteCatId === c.id ? (
@@ -474,7 +474,7 @@ export const SettingsTab: React.FC = () => {
       </div>
 
       {/* Payment Methods Section */}
-      <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 space-y-4">
+      <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/90 space-y-4">
         <h2 className="text-base font-bold text-gray-900 flex items-center gap-2">
           <CreditCard className="w-5 h-5 text-blue-600" />
           Виды платежей
@@ -486,7 +486,7 @@ export const SettingsTab: React.FC = () => {
             placeholder="Новый способ оплаты (напр., Карта Kaspi Gold)..."
             value={newMethodName}
             onChange={e => setNewMethodName(e.target.value)}
-            className="flex-1 px-3.5 py-2 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500"
+            className="flex-1 px-3.5 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500"
             required
           />
           <button
@@ -501,7 +501,7 @@ export const SettingsTab: React.FC = () => {
           {methods.map(m => (
             <div
               key={m.id}
-              className="flex justify-between items-center gap-2 p-2.5 bg-gray-50 rounded-xl border border-gray-100 text-sm font-medium"
+              className="flex justify-between items-center gap-2 p-2.5 bg-[#F3F4F6] rounded-xl border border-slate-200/70 text-sm font-medium"
             >
               <span className="text-gray-800 truncate">{m.name}</span>
               {confirmDeleteMethodId === m.id ? (

@@ -47,7 +47,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           className={`flex items-center gap-1.5 px-3 py-1.5 bg-white/15 hover:bg-white/25 active:bg-white/30 text-white rounded-xl text-xs font-semibold backdrop-blur-md border border-white/20 transition-all shadow-sm ${className}`}
           title="Установить приложение на телефон"
         >
-          <Smartphone className="w-3.5 h-3.5 text-emerald-300" />
+          <Smartphone className="w-3.5 h-3.5 text-emerald-400" />
           <span className="hidden xs:inline">На телефон</span>
           <span className="xs:hidden">Установить</span>
         </button>
@@ -55,14 +55,14 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
 
       {/* Card Banner Variant */}
       {variant === 'card' && (
-        <div className={`p-4 bg-gradient-to-r from-blue-600 to-indigo-700 text-white rounded-2xl shadow-md flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${className}`}>
+        <div className={`p-4 bg-[#2B333E] text-white rounded-2xl border border-slate-700/60 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${className}`}>
           <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-white/15 rounded-xl border border-white/20">
-              <Smartphone className="w-6 h-6 text-emerald-300" />
+            <div className="p-2.5 bg-white/10 rounded-xl border border-white/15">
+              <Smartphone className="w-6 h-6 text-emerald-400" />
             </div>
             <div>
               <h4 className="text-sm font-bold">Установить на iPhone или Android</h4>
-              <p className="text-xs text-blue-100 mt-0.5">
+              <p className="text-xs text-slate-300 mt-0.5">
                 Работает без интернета, сохраняет данные офлайн и запускается как нативное приложение
               </p>
             </div>
@@ -70,9 +70,9 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
 
           <button
             onClick={handleAction}
-            className="w-full sm:w-auto px-4 py-2 bg-white text-blue-700 hover:bg-blue-50 active:scale-95 font-bold rounded-xl text-xs shadow-sm transition-all flex items-center justify-center gap-1.5"
+            className="w-full sm:w-auto px-4 py-2 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold rounded-xl text-xs shadow-sm transition-all flex items-center justify-center gap-1.5"
           >
-            <Download className="w-4 h-4 text-blue-600" />
+            <Download className="w-4 h-4 text-white" />
             <span>{isInstallable ? 'Установить в 1 клик' : 'Инструкция по установке'}</span>
           </button>
         </div>
@@ -85,18 +85,18 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           onClick={() => setShowGuideModal(false)}
         >
           <div 
-            className="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-100 flex flex-col"
+            className="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200 flex flex-col"
             onClick={e => e.stopPropagation()}
           >
             {/* Modal Header */}
-            <div className="px-5 py-4 bg-gradient-to-r from-blue-700 to-indigo-700 text-white flex items-center justify-between">
+            <div className="px-5 py-4 bg-[#2B333E] text-white flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="p-1.5 bg-white/15 rounded-lg border border-white/20">
-                  <Smartphone className="w-5 h-5 text-emerald-300" />
+                <div className="p-1.5 bg-white/10 rounded-lg border border-white/15">
+                  <Smartphone className="w-5 h-5 text-emerald-400" />
                 </div>
                 <div>
                   <h3 className="font-bold text-sm">Установка «Мои Финансы»</h3>
-                  <p className="text-[11px] text-blue-100">Используйте как приложение на смартфоне</p>
+                  <p className="text-[11px] text-slate-300">Используйте как приложение на смартфоне</p>
                 </div>
               </div>
 
@@ -109,12 +109,12 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
             </div>
 
             {/* Platform Selector Tabs */}
-            <div className="flex border-b border-slate-200 bg-slate-50 p-1.5 gap-1.5">
+            <div className="flex border-b border-slate-200 bg-[#F3F4F6] p-1.5 gap-1.5">
               <button
                 onClick={() => setActiveGuideTab('ios')}
                 className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
                   activeGuideTab === 'ios'
-                    ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
+                    ? 'bg-blue-600 text-white shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -125,11 +125,11 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                 onClick={() => setActiveGuideTab('android')}
                 className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
                   activeGuideTab === 'android'
-                    ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
+                    ? 'bg-emerald-600 text-white shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <Smartphone className="w-4 h-4 text-emerald-600" />
+                <Smartphone className="w-4 h-4" />
                 Android
               </button>
             </div>

@@ -241,62 +241,67 @@ export function FreedomTab() {
     };
   }, [avgExpenses, totalPassiveIncomeKZT, totalCapitalKZT, sources, settings, rateMap]);
 
-  // Freedom Level Badge
+  // Freedom Level Badge (traffic-light style vivid indicator)
   const freedomLevel = useMemo(() => {
     const c = freedomMetrics.coverage;
     if (c >= 100) {
       return {
         title: 'Финансовая Свобода',
         subtitle: 'Пассивный доход на 100% покрывает все ваши расходы!',
-        color: 'from-[#4B7F71] to-[#3F6B5F]',
-        textColor: 'text-[#3D6B5E]',
-        bgColor: 'bg-[#EEF5F2]',
-        borderColor: 'border-[#CFE0DA]',
-        badgeColor: 'bg-[#4B7F71] text-white',
+        color: 'from-emerald-400 to-emerald-500',
+        dotColor: 'bg-emerald-400 ring-2 ring-emerald-200/70',
+        textColor: 'text-emerald-700',
+        bgColor: 'bg-[#F3F4F6]',
+        borderColor: 'border-slate-200',
+        badgeColor: 'bg-emerald-600 text-white',
         icon: Sparkles
       };
     } else if (c >= 80) {
       return {
         title: 'Финансовая Независимость',
         subtitle: 'Покрыто 80%+ расходов. Финишная прямая к полной свободе.',
-        color: 'from-[#4E6A85] to-[#3F576D]',
-        textColor: 'text-[#3F576D]',
-        bgColor: 'bg-[#EEF2F5]',
-        borderColor: 'border-[#D5DFE8]',
-        badgeColor: 'bg-[#4E6A85] text-white',
+        color: 'from-blue-400 to-blue-500',
+        dotColor: 'bg-blue-400 ring-2 ring-blue-200/70',
+        textColor: 'text-blue-700',
+        bgColor: 'bg-[#F3F4F6]',
+        borderColor: 'border-slate-200',
+        badgeColor: 'bg-blue-600 text-white',
         icon: ShieldCheck
       };
     } else if (c >= 50) {
       return {
         title: 'Финансовая Безопасность',
         subtitle: 'Покрыта половина расходов. Отличный фундамент устойчивости.',
-        color: 'from-[#636B88] to-[#525A74]',
-        textColor: 'text-[#525A74]',
-        bgColor: 'bg-[#F0F1F5]',
-        borderColor: 'border-[#D8DCE6]',
-        badgeColor: 'bg-[#636B88] text-white',
+        color: 'from-indigo-400 to-indigo-500',
+        dotColor: 'bg-indigo-400 ring-2 ring-indigo-200/70',
+        textColor: 'text-indigo-700',
+        bgColor: 'bg-[#F3F4F6]',
+        borderColor: 'border-slate-200',
+        badgeColor: 'bg-indigo-600 text-white',
         icon: TrendingUp
       };
     } else if (c >= 25) {
       return {
         title: 'Финансовая Стабильность',
         subtitle: 'Четверть расходов закрывается активами. Хороший старт.',
-        color: 'from-[#AE8C58] to-[#8C6D3B]',
-        textColor: 'text-[#8C6D3B]',
-        bgColor: 'bg-[#F8F3EA]',
-        borderColor: 'border-[#E8DBC3]',
-        badgeColor: 'bg-[#9A7A49] text-white',
+        color: 'from-amber-400 to-amber-500',
+        dotColor: 'bg-amber-400 ring-2 ring-amber-200/70',
+        textColor: 'text-amber-700',
+        bgColor: 'bg-[#F3F4F6]',
+        borderColor: 'border-slate-200',
+        badgeColor: 'bg-amber-500 text-white',
         icon: Coins
       };
     } else {
       return {
         title: 'Формирование Капитала',
         subtitle: 'Начальный этап: инвестируйте излишки для запуска денежного потока.',
-        color: 'from-slate-600 to-slate-700',
-        textColor: 'text-slate-700',
-        bgColor: 'bg-slate-50',
+        color: 'from-rose-400 to-rose-500',
+        dotColor: 'bg-rose-400 ring-2 ring-rose-200/70',
+        textColor: 'text-rose-700',
+        bgColor: 'bg-[#F3F4F6]',
         borderColor: 'border-slate-200',
-        badgeColor: 'bg-slate-600 text-white',
+        badgeColor: 'bg-rose-600 text-white',
         icon: Layers
       };
     }
@@ -388,12 +393,13 @@ export function FreedomTab() {
       )}
 
       {/* HERO CARD: Header & Level */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#2C3643] via-[#344150] to-[#3D4D5E] text-white shadow-md border border-slate-700/40 p-5 sm:p-7">
+      <div className="relative overflow-hidden rounded-3xl bg-[#2B333E] text-white shadow-sm border border-slate-700/60 p-5 sm:p-7">
         <div className="relative z-10 space-y-5">
           {/* Top Line: Badge & Quick Settings Buttons */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <span className={`inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-bold tracking-wide shadow-xs ${freedomLevel.badgeColor}`}>
+              <span className={`inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-bold tracking-wide shadow-xs ${freedomLevel.badgeColor}`}>
+                <span className={`w-2 h-2 rounded-full ${freedomLevel.dotColor}`} />
                 <LevelIcon className="w-3.5 h-3.5" />
                 {freedomLevel.title}
               </span>
@@ -408,7 +414,7 @@ export function FreedomTab() {
                 className="flex items-center gap-1.5 px-3 py-1.5 bg-white/10 hover:bg-white/15 active:bg-white/25 rounded-xl text-xs font-medium text-slate-100 border border-white/15 transition-all"
                 title="Посмотреть все формулы и подробный расчет"
               >
-                <Calculator className="w-3.5 h-3.5 text-slate-300" />
+                <Calculator className="w-3.5 h-3.5 text-blue-400" />
                 <span className="hidden sm:inline">Расчёт точки свободы</span>
                 <span className="sm:hidden">Формулы</span>
               </button>
@@ -418,7 +424,7 @@ export function FreedomTab() {
                 className="flex items-center gap-1.5 px-3 py-1.5 bg-white/10 hover:bg-white/15 active:bg-white/25 rounded-xl text-xs font-medium text-slate-100 border border-white/15 transition-all"
                 title="Настроить инфляцию, Trinity Study, период усреднения и курсы валют"
               >
-                <SettingsIcon className="w-3.5 h-3.5 text-[#D4B475]" />
+                <SettingsIcon className="w-3.5 h-3.5 text-amber-400" />
                 <span>Настройки</span>
               </button>
             </div>
@@ -427,10 +433,10 @@ export function FreedomTab() {
           {/* Main Hero KPI Stats Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-2">
             {/* 1. Monthly Passive Income */}
-            <div className="bg-white/10 rounded-2xl p-4 border border-white/15">
+            <div className="bg-white/5 rounded-2xl p-4 border border-white/10">
               <div className="flex items-center justify-between text-slate-200 text-xs font-medium mb-1">
                 <span>Пассивный доход в месяц</span>
-                <Sparkles className="w-4 h-4 text-[#8FAEA2]" />
+                <Sparkles className="w-4 h-4 text-emerald-400" />
               </div>
               <div className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white tabular-nums">
                 {Math.round(totalPassiveIncomeKZT).toLocaleString('ru-RU')} ₸
@@ -441,7 +447,7 @@ export function FreedomTab() {
             </div>
 
             {/* 2. Monthly Expenses Benchmark */}
-            <div className="bg-white/10 rounded-2xl p-4 border border-white/15">
+            <div className="bg-white/5 rounded-2xl p-4 border border-white/10">
               <div className="flex items-center justify-between text-slate-200 text-xs font-medium mb-1">
                 <span>Среднемесячные расходы</span>
                 <span className="text-[10px] bg-white/10 px-2 py-0.5 rounded-md text-slate-200">
@@ -453,20 +459,20 @@ export function FreedomTab() {
               </div>
               <div className="text-[11px] text-slate-300 mt-1 tabular-nums">
                 {freedomMetrics.deficit > 0 ? (
-                  <span className="text-[#D4B475] font-semibold">Дефицит: -{Math.round(freedomMetrics.deficit).toLocaleString('ru-RU')} ₸/мес</span>
+                  <span className="text-amber-400 font-semibold">Дефицит: -{Math.round(freedomMetrics.deficit).toLocaleString('ru-RU')} ₸/мес</span>
                 ) : (
-                  <span className="text-[#8FAEA2] font-semibold">Профицит: +{Math.round(totalPassiveIncomeKZT - avgExpenses).toLocaleString('ru-RU')} ₸/мес</span>
+                  <span className="text-emerald-400 font-semibold">Профицит: +{Math.round(totalPassiveIncomeKZT - avgExpenses).toLocaleString('ru-RU')} ₸/мес</span>
                 )}
               </div>
             </div>
 
             {/* 3. Required Capital (WITHOUT INFLATION) */}
-            <div className="bg-white/10 rounded-2xl p-4 border border-white/15 sm:col-span-2 lg:col-span-1">
+            <div className="bg-white/5 rounded-2xl p-4 border border-white/10 sm:col-span-2 lg:col-span-1">
               <div className="flex items-center justify-between text-slate-200 text-xs font-medium mb-1">
                 <span className="flex items-center gap-1.5">
                   <span>Необходимый капитал</span>
                 </span>
-                <span className="text-[10px] bg-white/10 text-[#9EC1B3] border border-white/15 px-2 py-0.5 rounded-md font-semibold">
+                <span className="text-[10px] bg-white/10 text-emerald-300 border border-white/15 px-2 py-0.5 rounded-md font-semibold">
                   без инфляции
                 </span>
               </div>
@@ -475,7 +481,7 @@ export function FreedomTab() {
               </div>
               <div className="text-[11px] text-slate-300 mt-1 flex items-center justify-between tabular-nums">
                 <span>Накоплено: {Math.round(totalCapitalKZT).toLocaleString('ru-RU')} ₸</span>
-                <span className="font-bold text-[#9EC1B3]">
+                <span className="font-bold text-emerald-400">
                   {freedomMetrics.capitalProgress.toFixed(1)}%
                 </span>
               </div>
@@ -514,22 +520,22 @@ export function FreedomTab() {
       </div>
 
       {/* QUICK CURRENCY RATES BAR */}
-      <div className="bg-white rounded-2xl p-3.5 sm:p-4 border border-stone-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/90 shadow-xs flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-xs font-bold text-slate-700">
-          <DollarSign className="w-4 h-4 text-[#4E6A85]" />
+          <DollarSign className="w-4 h-4 text-blue-600" />
           <span>Курсы валют к тенге (₸):</span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {currencies.map(c => (
-            <div key={c.code} className="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-xl text-xs font-semibold text-slate-800">
+            <div key={c.code} className="inline-flex items-center gap-1.5 bg-[#F3F4F6] border border-slate-200 px-2.5 py-1 rounded-xl text-xs font-semibold text-slate-800">
               <span className="text-slate-500 font-bold">{c.code}:</span>
               <span>{c.rate.toLocaleString('ru-RU')} ₸</span>
             </div>
           ))}
           <button
             onClick={() => setIsSettingsModalOpen(true)}
-            className="text-xs text-[#4E6A85] hover:text-slate-900 font-medium hover:underline px-1 py-1"
+            className="text-xs text-blue-600 hover:text-blue-700 font-semibold hover:underline px-1 py-1"
           >
             Изменить
           </button>
@@ -540,7 +546,7 @@ export function FreedomTab() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
         <div>
           <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
-            <Building2 className="w-5 h-5 text-[#4E6A85]" />
+            <Building2 className="w-5 h-5 text-blue-600" />
             Источники пассивного дохода
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -553,7 +559,7 @@ export function FreedomTab() {
             setEditingSource(null);
             setIsAddEditModalOpen(true);
           }}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#4A627A] hover:bg-[#3D5268] active:bg-[#334558] text-white rounded-2xl text-sm font-semibold shadow-xs transition-all active:scale-[0.98]"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-2xl text-sm font-semibold shadow-sm transition-all active:scale-[0.98]"
         >
           <Plus className="w-4 h-4" />
           <span>Добавить источник</span>
@@ -563,7 +569,7 @@ export function FreedomTab() {
       {/* SOURCES LIST OR EMPTY STATE */}
       {sources.length === 0 ? (
         <div className="bg-white rounded-3xl p-6 sm:p-10 border border-dashed border-slate-300 text-center space-y-5">
-          <div className="w-16 h-16 bg-blue-50 text-blue-600 rounded-3xl flex items-center justify-center mx-auto shadow-inner">
+          <div className="w-16 h-16 bg-[#F3F4F6] text-blue-600 rounded-3xl flex items-center justify-center mx-auto border border-slate-200">
             <Building2 className="w-8 h-8" />
           </div>
 
@@ -636,7 +642,7 @@ export function FreedomTab() {
             return (
               <div 
                 key={source.id} 
-                className="bg-white rounded-3xl p-5 border border-slate-200 shadow-xs hover:shadow-md transition-all flex flex-col justify-between group"
+                className="bg-white rounded-3xl p-5 border border-slate-200/90 shadow-xs hover:shadow-md transition-all flex flex-col justify-between group"
               >
                 <div>
                   {/* Card Header: Name + Actions */}
@@ -710,7 +716,7 @@ export function FreedomTab() {
                 </div>
 
                 {/* Card Footer: Monthly Yield in KZT */}
-                <div className="mt-4 pt-3 border-t border-slate-100 bg-slate-50/80 -mx-5 -mb-5 px-5 py-3 rounded-b-3xl flex items-center justify-between">
+                <div className="mt-4 pt-3 border-t border-slate-200/80 bg-[#F3F4F6] -mx-5 -mb-5 px-5 py-3 rounded-b-3xl flex items-center justify-between">
                   <span className="text-xs font-semibold text-slate-600">Доход в месяц (₸):</span>
                   <span className="text-base font-extrabold text-emerald-600">
                     +{Math.round(monthlyIncomeKZT).toLocaleString('ru-RU')} ₸
@@ -723,7 +729,7 @@ export function FreedomTab() {
       )}
 
       {/* EXPENSE BENCHMARK DETAIL BOX */}
-      <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-xs space-y-4">
+      <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
           <div className="flex items-center gap-2">
             <PieChart className="w-5 h-5 text-indigo-600" />
@@ -737,21 +743,21 @@ export function FreedomTab() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="bg-slate-50 rounded-2xl p-3.5 border border-slate-100">
+          <div className="bg-[#F3F4F6] rounded-2xl p-3.5 border border-slate-200/80">
             <span className="text-xs text-slate-500 block font-medium">Средний расход в месяц</span>
             <span className="text-xl font-extrabold text-gray-900 block mt-0.5">
               {avgExpenses.toLocaleString('ru-RU')} ₸
             </span>
           </div>
 
-          <div className="bg-slate-50 rounded-2xl p-3.5 border border-slate-100">
+          <div className="bg-[#F3F4F6] rounded-2xl p-3.5 border border-slate-200/80">
             <span className="text-xs text-slate-500 block font-medium">Текущий месяц (факт)</span>
             <span className="text-xl font-bold text-slate-700 block mt-0.5">
               {currentMonthExpenses.toLocaleString('ru-RU')} ₸
             </span>
           </div>
 
-          <div className="bg-slate-50 rounded-2xl p-3.5 border border-slate-100">
+          <div className="bg-[#F3F4F6] rounded-2xl p-3.5 border border-slate-200/80">
             <span className="text-xs text-slate-500 block font-medium">Капитал по Trinity Study</span>
             <span className="text-xl font-bold text-indigo-600 block mt-0.5">
               {Math.round(freedomMetrics.trinityRequiredCapitalTotal).toLocaleString('ru-RU')} ₸
@@ -766,7 +772,7 @@ export function FreedomTab() {
             </span>
             <div className="flex flex-wrap gap-2">
               {analyzedMonths.map(m => (
-                <div key={m.month} className="bg-slate-100 text-slate-800 text-xs px-3 py-1.5 rounded-xl font-medium flex items-center gap-2">
+                <div key={m.month} className="bg-[#F3F4F6] text-slate-800 border border-slate-200/80 text-xs px-3 py-1.5 rounded-xl font-medium flex items-center gap-2">
                   <span className="font-bold">{m.month}:</span>
                   <span>{m.amount.toLocaleString('ru-RU')} ₸</span>
                 </div>
@@ -1054,13 +1060,13 @@ function AddEditSourceModal({ source, currencies, rateMap, onClose, onSave }: Ad
             <label className="block text-xs font-bold text-gray-700 mb-1.5">
               Доходность актива *
             </label>
-            <div className="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-2xl">
+            <div className="grid grid-cols-2 gap-2 bg-[#F3F4F6] p-1 rounded-2xl border border-slate-200">
               <button
                 type="button"
                 onClick={() => setIncomeType('PERCENT')}
                 className={`py-2 px-3 rounded-xl text-xs font-bold transition-all ${
                   incomeType === 'PERCENT'
-                    ? 'bg-white text-blue-700 shadow-xs'
+                    ? 'bg-blue-600 text-white shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -1071,7 +1077,7 @@ function AddEditSourceModal({ source, currencies, rateMap, onClose, onSave }: Ad
                 onClick={() => setIncomeType('ABSOLUTE')}
                 className={`py-2 px-3 rounded-xl text-xs font-bold transition-all ${
                   incomeType === 'ABSOLUTE'
-                    ? 'bg-white text-blue-700 shadow-xs'
+                    ? 'bg-blue-600 text-white shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -1127,14 +1133,14 @@ function AddEditSourceModal({ source, currencies, rateMap, onClose, onSave }: Ad
           )}
 
           {/* LIVE SUMMARY BANNER */}
-          <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-100 rounded-2xl p-3.5 space-y-1.5">
-            <span className="text-[11px] font-bold text-blue-900 block flex items-center gap-1.5">
+          <div className="bg-[#F3F4F6] border border-slate-200 rounded-2xl p-3.5 space-y-1.5">
+            <span className="text-[11px] font-bold text-slate-800 block flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-blue-600" />
               Предпросмотр дохода от актива:
             </span>
             <div className="flex items-center justify-between text-xs">
               <span className="text-slate-600">В месяц:</span>
-              <span className="font-extrabold text-emerald-700 text-sm">
+              <span className="font-extrabold text-emerald-600 text-sm">
                 +{liveIncome.monthlyInKZT.toLocaleString('ru-RU')} ₸ / мес
               </span>
             </div>
@@ -1144,7 +1150,7 @@ function AddEditSourceModal({ source, currencies, rateMap, onClose, onSave }: Ad
                 <span>+{liveIncome.monthlyInCur.toLocaleString('ru-RU')} {currency}/мес</span>
               </div>
             )}
-            <div className="flex items-center justify-between text-[11px] text-indigo-700 pt-0.5 border-t border-blue-200/50 font-semibold">
+            <div className="flex items-center justify-between text-[11px] text-indigo-600 pt-0.5 border-t border-slate-200 font-semibold">
               <span>Годовая доходность:</span>
               <span>{liveIncome.annualPct}% годовых</span>
             </div>
@@ -1297,10 +1303,10 @@ function FreedomSettingsModal({ settings, currencies, avgExpenses, totalPassiveI
 
         <div className="space-y-5">
           {/* 1. TRINITY STUDY (4% RULE) DEDICATED SECTION */}
-          <div className="bg-gradient-to-br from-indigo-50 via-blue-50 to-slate-50 rounded-2xl p-4 border border-indigo-200/80 space-y-3">
+          <div className="bg-[#F3F4F6] rounded-2xl p-4 border border-slate-200 space-y-3">
             <div className="flex items-center gap-2">
               <Award className="w-5 h-5 text-indigo-600" />
-              <h4 className="text-xs sm:text-sm font-extrabold text-indigo-950 uppercase tracking-wide">
+              <h4 className="text-xs sm:text-sm font-extrabold text-slate-900 uppercase tracking-wide">
                 Необходимый капитал по Trinity Study (Правило 4%)
               </h4>
             </div>
@@ -1310,7 +1316,7 @@ function FreedomSettingsModal({ settings, currencies, avgExpenses, totalPassiveI
             </p>
 
             {/* Live Trinity Result Card */}
-            <div className="bg-white rounded-xl p-3.5 border border-indigo-200 shadow-xs space-y-1">
+            <div className="bg-white rounded-xl p-3.5 border border-slate-200 shadow-xs space-y-1">
               <div className="flex items-center justify-between text-xs text-slate-600">
                 <span>Капитал для 100% расходов:</span>
                 <span className="font-bold text-slate-900">
@@ -1396,8 +1402,8 @@ function FreedomSettingsModal({ settings, currencies, avgExpenses, totalPassiveI
                 onClick={() => setCalculationMethod('PORTFOLIO_YIELD')}
                 className={`p-3 rounded-2xl border text-left transition-all ${
                   calculationMethod === 'PORTFOLIO_YIELD'
-                    ? 'border-blue-600 bg-blue-50/50 shadow-xs'
-                    : 'border-slate-200 bg-slate-50/50 hover:bg-slate-100'
+                    ? 'border-blue-600 bg-white ring-2 ring-blue-500/20 shadow-xs'
+                    : 'border-slate-200 bg-[#F3F4F6] hover:bg-slate-200/70'
                 }`}
               >
                 <div className="flex items-center justify-between">
@@ -1414,8 +1420,8 @@ function FreedomSettingsModal({ settings, currencies, avgExpenses, totalPassiveI
                 onClick={() => setCalculationMethod('TRINITY_4PCT')}
                 className={`p-3 rounded-2xl border text-left transition-all ${
                   calculationMethod === 'TRINITY_4PCT'
-                    ? 'border-indigo-600 bg-indigo-50/50 shadow-xs'
-                    : 'border-slate-200 bg-slate-50/50 hover:bg-slate-100'
+                    ? 'border-indigo-600 bg-white ring-2 ring-indigo-500/20 shadow-xs'
+                    : 'border-slate-200 bg-[#F3F4F6] hover:bg-slate-200/70'
                 }`}
               >
                 <div className="flex items-center justify-between">
@@ -1554,7 +1560,7 @@ function FreedomSettingsModal({ settings, currencies, avgExpenses, totalPassiveI
               <button
                 type="button"
                 onClick={handleAddCurrency}
-                className="px-3 py-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg text-xs font-bold transition-colors"
+                className="px-3 py-1.5 bg-blue-600 text-white hover:bg-blue-700 rounded-lg text-xs font-bold transition-colors shadow-xs"
               >
                 + Добавить
               </button>
@@ -1634,7 +1640,7 @@ function FreedomCalculationModal({ metrics, avgExpenses, totalPassiveIncome, tot
           </p>
 
           {/* Formula 1: Coverage */}
-          <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-2">
+          <div className="bg-[#F3F4F6] rounded-2xl p-4 border border-slate-200 space-y-2">
             <div className="flex items-center justify-between font-bold text-gray-900">
               <span>1. Коэффициент покрытия расходов</span>
               <span className="text-blue-600 font-extrabold">{metrics.coverage.toFixed(1)}%</span>
@@ -1648,7 +1654,7 @@ function FreedomCalculationModal({ metrics, avgExpenses, totalPassiveIncome, tot
           </div>
 
           {/* Formula 2: Deficit */}
-          <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-2">
+          <div className="bg-[#F3F4F6] rounded-2xl p-4 border border-slate-200 space-y-2">
             <div className="flex items-center justify-between font-bold text-gray-900">
               <span>2. Дефицит пассивного дохода</span>
               <span className="text-rose-600 font-extrabold">{Math.round(metrics.deficit).toLocaleString('ru-RU')} ₸/мес</span>
@@ -1662,12 +1668,12 @@ function FreedomCalculationModal({ metrics, avgExpenses, totalPassiveIncome, tot
           </div>
 
           {/* Formula 3: Required Capital WITHOUT Inflation */}
-          <div className="bg-blue-50/60 rounded-2xl p-4 border border-blue-200 space-y-2">
-            <div className="flex items-center justify-between font-bold text-blue-950">
+          <div className="bg-[#F3F4F6] rounded-2xl p-4 border border-slate-200 space-y-2">
+            <div className="flex items-center justify-between font-bold text-slate-900">
               <span>3. Необходимый капитал (по доходности активов)</span>
-              <span className="text-blue-700 font-extrabold">{Math.round(metrics.requiredCapitalTotalYield).toLocaleString('ru-RU')} ₸</span>
+              <span className="text-blue-600 font-extrabold">{Math.round(metrics.requiredCapitalTotalYield).toLocaleString('ru-RU')} ₸</span>
             </div>
-            <code className="block bg-white p-2 rounded-xl border border-blue-200 text-slate-800 text-[11px]">
+            <code className="block bg-white p-2 rounded-xl border border-slate-200 text-slate-800 text-[11px]">
               Капитал = (Расходы × 12) / (Доходность / 100)
             </code>
             <p className="text-[11px] text-slate-600">
@@ -1676,12 +1682,12 @@ function FreedomCalculationModal({ metrics, avgExpenses, totalPassiveIncome, tot
           </div>
 
           {/* Formula 4: Trinity Study (4% Rule) */}
-          <div className="bg-indigo-50/60 rounded-2xl p-4 border border-indigo-200 space-y-2">
-            <div className="flex items-center justify-between font-bold text-indigo-950">
+          <div className="bg-[#F3F4F6] rounded-2xl p-4 border border-slate-200 space-y-2">
+            <div className="flex items-center justify-between font-bold text-slate-900">
               <span>4. Необходимый капитал по Trinity Study (Правило 4%)</span>
-              <span className="text-indigo-700 font-extrabold">{Math.round(metrics.trinityRequiredCapitalTotal).toLocaleString('ru-RU')} ₸</span>
+              <span className="text-indigo-600 font-extrabold">{Math.round(metrics.trinityRequiredCapitalTotal).toLocaleString('ru-RU')} ₸</span>
             </div>
-            <code className="block bg-white p-2 rounded-xl border border-indigo-200 text-slate-800 text-[11px]">
+            <code className="block bg-white p-2 rounded-xl border border-slate-200 text-slate-800 text-[11px]">
               Капитал Trinity = Расходы × 12 × {metrics.trinityMultiplier.toFixed(1)} (при SWR {metrics.trinitySWR}%)
             </code>
             <p className="text-[11px] text-slate-600">
@@ -1690,14 +1696,14 @@ function FreedomCalculationModal({ metrics, avgExpenses, totalPassiveIncome, tot
           </div>
 
           {/* Summary Box */}
-          <div className="bg-gradient-to-br from-indigo-900 to-slate-900 text-white rounded-2xl p-4 space-y-2 shadow-md">
+          <div className="bg-[#2B333E] text-white rounded-2xl p-4 space-y-2 border border-slate-700/60 shadow-sm">
             <div className="flex items-center justify-between font-bold text-white">
               <span>Итог (активный метод: {metrics.isTrinity ? `Trinity ${metrics.trinitySWR}%` : `Доходность ${metrics.effectiveReturn.toFixed(1)}%`})</span>
               <span className="text-emerald-400 font-extrabold text-base">
                 {Math.round(metrics.requiredCapitalTotal).toLocaleString('ru-RU')} ₸
               </span>
             </div>
-            <div className="text-xs text-blue-200/80 space-y-1 pt-1">
+            <div className="text-xs text-slate-300 space-y-1 pt-1">
               <p>• Накопленный капитал в активах: {Math.round(totalCapital).toLocaleString('ru-RU')} ₸</p>
               <p>• Осталось донакопить (без инфляции): {Math.round(metrics.requiredAdditionalCapital).toLocaleString('ru-RU')} ₸</p>
               <p className="font-bold text-white pt-1">
