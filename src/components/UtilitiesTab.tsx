@@ -4,6 +4,7 @@ import type {
   UtilityProperty,
   UtilityPaymentType,
   UtilityRecord,
+  UtilityRecordType,
   TariffMode,
   UtilityTierConfig,
   UtilityTierBreakdown
@@ -61,7 +62,7 @@ const SERVICE_COLORS = [
   '#ec4899'  // pink
 ];
 
-const UNIT_PRESETS = ['кВт·ч', 'м³', 'Гкал', 'мес', 'м²', 'ед.'];
+const UNIT_PRESETS = ['кВт·ч', 'м³', 'Гкал', 'мес', 'чел.', 'м²', 'ед.'];
 
 function formatMonthLabel(period: string): string {
   const [y, m] = period.split('-');
@@ -114,13 +115,27 @@ function getDefaultTierConfig(pt?: UtilityPaymentType, baseRateOverride?: number
   };
 }
 
+function getPreviousPeriod(): string {
+  const now = new Date();
+  const d = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
 function computeTierBreakdown(
   consumption: number,
-  config: UtilityTierConfig
+  config: UtilityTierConfig,
+  options?: { perPerson?: boolean; residentsCount?: number }
 ): { breakdown: UtilityTierBreakdown; totalAmount: number; effectiveTariff: number } {
   const safeCons = Math.max(0, consumption);
-  const l1 = Math.max(0, config.tier1Limit);
-  const l2 = Math.max(l1, config.tier2Limit);
+  const perPerson = Boolean(options?.perPerson);
+  const residents = Math.max(1, Math.round(options?.residentsCount ?? 1));
+  const multiplier = perPerson ? residents : 1;
+
+  const baseL1 = Math.max(0, config.tier1Limit);
+  const baseL2 = Math.max(baseL1, config.tier2Limit);
+  const l1 = Math.round(baseL1 * multiplier * 1000) / 1000;
+  const l2 = Math.round(baseL2 * multiplier * 1000) / 1000;
+
   const t1Units = Math.round(Math.min(safeCons, l1) * 1000) / 1000;
   const t2Units = Math.round(Math.max(0, Math.min(safeCons, l2) - l1) * 1000) / 1000;
   const t3Units = Math.round(Math.max(0, safeCons - l2) * 1000) / 1000;
@@ -135,6 +150,10 @@ function computeTierBreakdown(
     breakdown: {
       tier1Limit: l1,
       tier2Limit: l2,
+      perPerson,
+      residentsCount: residents,
+      perPersonTier1Limit: baseL1,
+      perPersonTier2Limit: baseL2,
       tier1Units: t1Units,
       tier1Rate: config.tier1Rate,
       tier1Amount: t1Amt,
@@ -166,7 +185,7 @@ export const UtilitiesTab: React.FC = () => {
   // Ledger filters
   const [filterServiceId, setFilterServiceId] = useState<number | 'all'>('all');
   const [filterPeriod, setFilterPeriod] = useState<string>('all');
-  const [filterPaidStatus, setFilterPaidStatus] = useState<'all' | 'paid' | 'unpaid'>('all');
+  const [filterPaidStatus, setFilterPaidStatus] = useState<'all' | 'paid' | 'unpaid' | 'debt'>('all');
 
   // Toast notification
   const [toast, setToast] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
@@ -186,8 +205,12 @@ export const UtilitiesTab: React.FC = () => {
 
   const [formPropertyId, setFormPropertyId] = useState<number>(0);
   const [formPaymentTypeId, setFormPaymentTypeId] = useState<number>(0);
+  const [formRecordType, setFormRecordType] = useState<UtilityRecordType>('regular');
+  const [debtIncludeReadings, setDebtIncludeReadings] = useState<boolean>(false);
   const [formPeriod, setFormPeriod] = useState<string>(currentPeriod);
   const [formDate, setFormDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [formPerPerson, setFormPerPerson] = useState<boolean>(false);
+  const [formResidentsCount, setFormResidentsCount] = useState<string>('1');
   const [formPrevReading, setFormPrevReading] = useState<string>('0');
   const [formCurrReading, setFormCurrReading] = useState<string>('');
   const [formTariff, setFormTariff] = useState<string>('0');
@@ -209,11 +232,13 @@ export const UtilitiesTab: React.FC = () => {
   const [propName, setPropName] = useState('');
   const [propAddress, setPropAddress] = useState('');
   const [propArea, setPropArea] = useState('');
+  const [propResidents, setPropResidents] = useState('1');
   const [editingProperty, setEditingProperty] = useState<UtilityProperty | null>(null);
 
   // Payment Type Add / Edit State (Directory sub-tab)
   const [ptName, setPtName] = useState('');
   const [ptHasMeter, setPtHasMeter] = useState<boolean>(true);
+  const [ptPerPerson, setPtPerPerson] = useState<boolean>(false);
   const [ptUnit, setPtUnit] = useState('кВт·ч');
   const [ptTariff, setPtTariff] = useState('');
   const [ptTariffMode, setPtTariffMode] = useState<TariffMode>('flat');
@@ -283,20 +308,24 @@ export const UtilitiesTab: React.FC = () => {
     return map;
   }, [paymentTypes]);
 
-  // Helper: pre-fill previous reading and tariff when adding a record
+  // Helper: pre-fill previous reading, residents count and tariff when adding a record
   const prefillForSelection = (
     propId: number,
     ptId: number,
     targetPeriod: string,
     allRecords: UtilityRecord[],
-    allPaymentTypes: UtilityPaymentType[]
+    allPaymentTypes: UtilityPaymentType[],
+    allProperties: UtilityProperty[] = properties,
+    recTypeOverride?: UtilityRecordType
   ) => {
     const pt = allPaymentTypes.find(p => p.id === ptId);
     if (!pt) return;
+    const prop = allProperties.find(p => p.id === propId);
+    const activeRecType = recTypeOverride ?? formRecordType;
 
-    // Find latest prior record for this (propertyId, paymentTypeId)
+    // Find latest prior regular record for this (propertyId, paymentTypeId)
     const matching = allRecords
-      .filter(r => r.propertyId === propId && r.paymentTypeId === ptId)
+      .filter(r => r.propertyId === propId && r.paymentTypeId === ptId && r.recordType !== 'debt')
       .sort((a, b) => {
         if (b.period !== a.period) return b.period.localeCompare(a.period);
         return b.date.localeCompare(a.date);
@@ -304,13 +333,22 @@ export const UtilitiesTab: React.FC = () => {
 
     const prior = matching.find(r => r.period < targetPeriod) || matching[0];
 
+    const isPerPerson = Boolean(pt.perPerson);
+    setFormPerPerson(isPerPerson);
+    const defaultResidents = prop?.residentsCount && prop.residentsCount >= 1
+      ? prop.residentsCount
+      : prior?.residentsCount && prior.residentsCount >= 1
+        ? prior.residentsCount
+        : 1;
+    setFormResidentsCount(String(defaultResidents));
+
     const isTiered = pt.hasMeter && (pt.tariffMode === 'tiered' || prior?.tariffMode === 'tiered');
     setFormTariffMode(isTiered ? 'tiered' : 'flat');
 
     const fallbackConfig = prior?.tierBreakdown
       ? {
-          tier1Limit: prior.tierBreakdown.tier1Limit,
-          tier2Limit: prior.tierBreakdown.tier2Limit,
+          tier1Limit: prior.tierBreakdown.perPersonTier1Limit ?? pt.tierConfig?.tier1Limit ?? prior.tierBreakdown.tier1Limit,
+          tier2Limit: prior.tierBreakdown.perPersonTier2Limit ?? pt.tierConfig?.tier2Limit ?? prior.tierBreakdown.tier2Limit,
           tier1Rate: prior.tierBreakdown.tier1Rate,
           tier2Rate: prior.tierBreakdown.tier2Rate,
           tier3Rate: prior.tierBreakdown.tier3Rate
@@ -330,6 +368,14 @@ export const UtilitiesTab: React.FC = () => {
         : pt.currentTariff;
     setFormTariff(String(suggestedTariff ?? 0));
 
+    if (activeRecType === 'debt') {
+      setFormPrevReading(String(prior?.currentReading ?? 0));
+      setFormCurrReading('');
+      setFormAmountOverride('');
+      setIsAmountManual(true);
+      return;
+    }
+
     if (pt.hasMeter) {
       const prevVal = prior?.currentReading ?? 0;
       setFormPrevReading(String(prevVal));
@@ -339,12 +385,19 @@ export const UtilitiesTab: React.FC = () => {
     } else {
       setFormPrevReading('0');
       setFormCurrReading('');
-      setFormAmountOverride(String(suggestedTariff ?? 0));
-      setIsAmountManual(true);
+      const computedFixed = isPerPerson
+        ? Math.round((suggestedTariff ?? 0) * defaultResidents * 100) / 100
+        : suggestedTariff ?? 0;
+      setFormAmountOverride(String(computedFixed));
+      setIsAmountManual(!isPerPerson);
     }
   };
 
-  const openAddRecordModal = (presetPropertyId?: number, presetPaymentTypeId?: number) => {
+  const openAddRecordModal = (
+    presetPropertyId?: number,
+    presetPaymentTypeId?: number,
+    recordType: UtilityRecordType = 'regular'
+  ) => {
     if (properties.length === 0 || paymentTypes.length === 0) {
       setSubTab('directory');
       showToast('Сначала добавьте хотя бы один объект недвижимости и вид платежа', 'error');
@@ -355,29 +408,44 @@ export const UtilitiesTab: React.FC = () => {
       presetPropertyId ??
       (selectedPropertyId !== 'all' ? selectedPropertyId : properties[0].id ?? 0);
     const defaultPtId = presetPaymentTypeId ?? (paymentTypes[0].id ?? 0);
+    const targetPeriod = recordType === 'debt' ? getPreviousPeriod() : currentPeriod;
 
     setEditingRecord(null);
+    setFormRecordType(recordType);
+    setDebtIncludeReadings(false);
     setFormPropertyId(defaultPropId);
     setFormPaymentTypeId(defaultPtId);
-    setFormPeriod(currentPeriod);
+    setFormPeriod(targetPeriod);
     setFormDate(new Date().toISOString().split('T')[0]);
-    setFormIsPaid(true);
+    setFormIsPaid(recordType !== 'debt');
     setFormNote('');
-    setFormUpdateDefaultTariff(true);
+    setFormUpdateDefaultTariff(recordType !== 'debt');
     setFormSyncToExpenses(false);
     setFormError(null);
 
-    prefillForSelection(defaultPropId, defaultPtId, currentPeriod, records, paymentTypes);
+    prefillForSelection(
+      defaultPropId,
+      defaultPtId,
+      targetPeriod,
+      records,
+      paymentTypes,
+      properties,
+      recordType
+    );
     setIsRecordModalOpen(true);
   };
 
   const openEditRecordModal = (rec: UtilityRecord) => {
     const pt = paymentTypeMap.get(rec.paymentTypeId);
+    const prop = propertyMap.get(rec.propertyId);
+    const recType: UtilityRecordType = rec.recordType === 'debt' ? 'debt' : 'regular';
     const isTiered = rec.hasMeter && (rec.tariffMode === 'tiered' || Boolean(rec.tierBreakdown));
+    const perPersonFlag = rec.tierBreakdown?.perPerson ?? pt?.perPerson ?? false;
+    const resCount = rec.residentsCount ?? rec.tierBreakdown?.residentsCount ?? prop?.residentsCount ?? 1;
     const tierCfg = rec.tierBreakdown
       ? {
-          tier1Limit: rec.tierBreakdown.tier1Limit,
-          tier2Limit: rec.tierBreakdown.tier2Limit,
+          tier1Limit: rec.tierBreakdown.perPersonTier1Limit ?? rec.tierBreakdown.tier1Limit,
+          tier2Limit: rec.tierBreakdown.perPersonTier2Limit ?? rec.tierBreakdown.tier2Limit,
           tier1Rate: rec.tierBreakdown.tier1Rate,
           tier2Rate: rec.tierBreakdown.tier2Rate,
           tier3Rate: rec.tierBreakdown.tier3Rate
@@ -385,10 +453,14 @@ export const UtilitiesTab: React.FC = () => {
       : getDefaultTierConfig(pt, rec.tariff);
 
     setEditingRecord(rec);
+    setFormRecordType(recType);
+    setDebtIncludeReadings(recType === 'debt' ? Boolean(rec.hasMeter && rec.currentReading !== undefined) : false);
     setFormPropertyId(rec.propertyId);
     setFormPaymentTypeId(rec.paymentTypeId);
     setFormPeriod(rec.period);
     setFormDate(rec.date);
+    setFormPerPerson(perPersonFlag);
+    setFormResidentsCount(String(resCount));
     setFormPrevReading(String(rec.previousReading ?? 0));
     setFormCurrReading(rec.currentReading !== undefined ? String(rec.currentReading) : '');
     setFormTariff(String(rec.tariff));
@@ -399,7 +471,7 @@ export const UtilitiesTab: React.FC = () => {
     setFormTier2Rate(String(tierCfg.tier2Rate));
     setFormTier3Rate(String(tierCfg.tier3Rate));
     setFormAmountOverride(String(rec.amount));
-    setIsAmountManual(!rec.hasMeter);
+    setIsAmountManual(recType === 'debt' || !rec.hasMeter);
     setFormIsPaid(rec.isPaid);
     setFormNote(rec.note || '');
     setFormUpdateDefaultTariff(false);
@@ -409,9 +481,15 @@ export const UtilitiesTab: React.FC = () => {
   };
 
   const activeFormPaymentType = paymentTypeMap.get(formPaymentTypeId);
-  const activeFormHasMeter = editingRecord
+  const activeFormBaseHasMeter = editingRecord
     ? editingRecord.hasMeter
     : activeFormPaymentType?.hasMeter ?? true;
+  const activeFormHasMeter =
+    formRecordType === 'debt'
+      ? debtIncludeReadings && Boolean(activeFormPaymentType?.hasMeter ?? activeFormBaseHasMeter)
+      : activeFormBaseHasMeter;
+
+  const parsedFormResidents = Math.max(1, parseInt(formResidentsCount, 10) || 1);
 
   // Computed consumption and total inside record modal
   const computedConsumption = useMemo(() => {
@@ -431,13 +509,17 @@ export const UtilitiesTab: React.FC = () => {
     const r2 = Math.max(0, parseFloat(formTier2Rate) || 0);
     const r3 = Math.max(0, parseFloat(formTier3Rate) || 0);
 
-    return computeTierBreakdown(computedConsumption, {
-      tier1Limit: l1,
-      tier2Limit: l2,
-      tier1Rate: r1,
-      tier2Rate: r2,
-      tier3Rate: r3
-    });
+    return computeTierBreakdown(
+      computedConsumption,
+      {
+        tier1Limit: l1,
+        tier2Limit: l2,
+        tier1Rate: r1,
+        tier2Rate: r2,
+        tier3Rate: r3
+      },
+      { perPerson: formPerPerson, residentsCount: parsedFormResidents }
+    );
   }, [
     activeFormHasMeter,
     formTariffMode,
@@ -446,13 +528,19 @@ export const UtilitiesTab: React.FC = () => {
     formTier2Limit,
     formTier1Rate,
     formTier2Rate,
-    formTier3Rate
+    formTier3Rate,
+    formPerPerson,
+    parsedFormResidents
   ]);
 
   const computedAutoAmount = useMemo(() => {
+    if (formRecordType === 'debt' && !debtIncludeReadings) {
+      return Math.max(0, parseFloat(formAmountOverride) || 0);
+    }
     if (!activeFormHasMeter) {
       const tariffNum = parseFloat(formTariff) || 0;
-      return Math.round(tariffNum * 100) / 100;
+      const mult = formPerPerson ? parsedFormResidents : 1;
+      return Math.round(tariffNum * mult * 100) / 100;
     }
     if (formTariffMode === 'tiered' && computedTierPreview) {
       return computedTierPreview.totalAmount;
@@ -460,11 +548,25 @@ export const UtilitiesTab: React.FC = () => {
     const tariffNum = parseFloat(formTariff) || 0;
     if (computedConsumption <= 0) return 0;
     return Math.round(computedConsumption * tariffNum * 100) / 100;
-  }, [activeFormHasMeter, formTariffMode, computedTierPreview, computedConsumption, formTariff]);
+  }, [
+    formRecordType,
+    debtIncludeReadings,
+    formAmountOverride,
+    activeFormHasMeter,
+    formTariffMode,
+    computedTierPreview,
+    computedConsumption,
+    formTariff,
+    formPerPerson,
+    parsedFormResidents
+  ]);
 
-  const effectiveAmount = isAmountManual
-    ? parseFloat(formAmountOverride) || 0
-    : computedAutoAmount;
+  const effectiveAmount =
+    formRecordType === 'debt' && !debtIncludeReadings
+      ? parseFloat(formAmountOverride) || 0
+      : isAmountManual
+        ? parseFloat(formAmountOverride) || 0
+        : computedAutoAmount;
 
   const handleSaveRecord = async (e: React.FormEvent, advanceNextService = false) => {
     e.preventDefault();
@@ -475,11 +577,20 @@ export const UtilitiesTab: React.FC = () => {
       return;
     }
 
-    const isTieredActive = activeFormHasMeter && formTariffMode === 'tiered';
+    const isDebtOnlyAmount = formRecordType === 'debt' && !debtIncludeReadings;
+    const isTieredActive = !isDebtOnlyAmount && activeFormHasMeter && formTariffMode === 'tiered';
+    const residentsVal = formPerPerson ? Math.max(1, parseInt(formResidentsCount, 10) || 1) : undefined;
+    if (formPerPerson && (isNaN(parseInt(formResidentsCount, 10)) || parseInt(formResidentsCount, 10) < 1)) {
+      setFormError('Укажите корректное количество людей (не менее 1)');
+      return;
+    }
+
     let tariffNum = parseFloat(formTariff);
     let tierCfgToSave: UtilityTierConfig | undefined;
 
-    if (isTieredActive) {
+    if (isDebtOnlyAmount) {
+      tariffNum = isNaN(tariffNum) || tariffNum < 0 ? 0 : tariffNum;
+    } else if (isTieredActive) {
       const l1 = parseFloat(formTier1Limit);
       const l2 = parseFloat(formTier2Limit);
       const r1 = parseFloat(formTier1Rate);
@@ -513,7 +624,7 @@ export const UtilitiesTab: React.FC = () => {
     let currNum: number | undefined;
     let consNum: number | undefined;
 
-    if (activeFormHasMeter) {
+    if (!isDebtOnlyAmount && activeFormHasMeter) {
       prevNum = parseFloat(formPrevReading);
       currNum = parseFloat(formCurrReading);
       if (isNaN(prevNum) || prevNum < 0) {
@@ -533,14 +644,17 @@ export const UtilitiesTab: React.FC = () => {
 
     let computedBreakdown: UtilityTierBreakdown | undefined;
     if (isTieredActive && tierCfgToSave) {
-      const res = computeTierBreakdown(consNum ?? 0, tierCfgToSave);
+      const res = computeTierBreakdown(consNum ?? 0, tierCfgToSave, {
+        perPerson: formPerPerson,
+        residentsCount: residentsVal ?? 1
+      });
       computedBreakdown = res.breakdown;
       tariffNum = res.effectiveTariff;
     }
 
     const finalAmount = Math.round(effectiveAmount * 100) / 100;
-    if (isNaN(finalAmount) || finalAmount < 0) {
-      setFormError('Сумма платежа должна быть неотрицательной');
+    if (isNaN(finalAmount) || finalAmount < 0 || (isDebtOnlyAmount && finalAmount <= 0)) {
+      setFormError(isDebtOnlyAmount ? 'Введите сумму долга больше 0' : 'Сумма платежа должна быть неотрицательной');
       return;
     }
 
@@ -549,7 +663,9 @@ export const UtilitiesTab: React.FC = () => {
       paymentTypeId: formPaymentTypeId,
       period: formPeriod,
       date: formDate,
-      hasMeter: activeFormHasMeter,
+      recordType: formRecordType,
+      hasMeter: isDebtOnlyAmount ? false : activeFormHasMeter,
+      residentsCount: residentsVal,
       previousReading: prevNum,
       currentReading: currNum,
       consumption: consNum,
@@ -575,6 +691,7 @@ export const UtilitiesTab: React.FC = () => {
           const defaultMethod = methods[0]?.name || 'Карта';
           const propNameStr = propertyMap.get(formPropertyId)?.name || 'Недвижимость';
           const ptNameStr = paymentTypeMap.get(formPaymentTypeId)?.name || 'Коммунальные услуги';
+          const debtPrefix = formRecordType === 'debt' ? 'Долг: ' : '';
           await db.expenses.add({
             amount: finalAmount,
             category: 'Жилье и КУ',
@@ -583,26 +700,25 @@ export const UtilitiesTab: React.FC = () => {
             type: 'expense',
             expenseRole: 'basic',
             budgetDestination: 'none',
-            note: `${propNameStr}: ${ptNameStr}${consNum !== undefined ? ` (${consNum} ${activeFormPaymentType?.unit || ''})` : ''}`,
+            note: `${debtPrefix}${propNameStr}: ${ptNameStr}${consNum !== undefined ? ` (${consNum} ${activeFormPaymentType?.unit || ''})` : ''}`,
             createdAt: new Date().toISOString()
           });
         }
-        showToast('Показания и начисление сохранены');
+        showToast(formRecordType === 'debt' ? 'Долг за прошлый период сохранен' : 'Показания и начисление сохранены');
       }
 
-      // Update default tariff if changed & requested
-      if (formUpdateDefaultTariff && activeFormPaymentType?.id) {
+      // Update default tariff if changed & requested (for regular records)
+      if (formRecordType !== 'debt' && formUpdateDefaultTariff && activeFormPaymentType?.id) {
         if (isTieredActive && tierCfgToSave) {
           await db.utilityPaymentTypes.update(activeFormPaymentType.id, {
+            perPerson: formPerPerson,
             tariffMode: 'tiered',
             currentTariff: tierCfgToSave.tier1Rate,
             tierConfig: tierCfgToSave
           });
-        } else if (
-          activeFormPaymentType.currentTariff !== tariffNum ||
-          activeFormPaymentType.tariffMode === 'tiered'
-        ) {
+        } else {
           await db.utilityPaymentTypes.update(activeFormPaymentType.id, {
+            perPerson: formPerPerson,
             tariffMode: 'flat',
             currentTariff: tariffNum,
             tierConfig: undefined
@@ -613,6 +729,7 @@ export const UtilitiesTab: React.FC = () => {
       await loadData();
       const updatedRecords = await db.utilityRecords.toArray();
       const updatedTypes = await db.utilityPaymentTypes.toArray();
+      const updatedProps = await db.utilityProperties.toArray();
 
       if (advanceNextService && !editingRecord) {
         const currentIndex = updatedTypes.findIndex(pt => pt.id === formPaymentTypeId);
@@ -621,7 +738,15 @@ export const UtilitiesTab: React.FC = () => {
         if (nextPt?.id) {
           setFormPaymentTypeId(nextPt.id);
           setFormNote('');
-          prefillForSelection(formPropertyId, nextPt.id, formPeriod, updatedRecords, updatedTypes);
+          prefillForSelection(
+            formPropertyId,
+            nextPt.id,
+            formPeriod,
+            updatedRecords,
+            updatedTypes,
+            updatedProps,
+            formRecordType
+          );
         } else {
           setIsRecordModalOpen(false);
         }
@@ -652,11 +777,15 @@ export const UtilitiesTab: React.FC = () => {
     }
 
     const areaVal = propArea.trim() ? parseFloat(propArea) : undefined;
+    const resParsed = parseInt(propResidents, 10);
+    const residentsVal = !isNaN(resParsed) && resParsed >= 1 ? resParsed : 1;
+
     if (editingProperty?.id) {
       await db.utilityProperties.update(editingProperty.id, {
         name: trimmed,
         address: propAddress.trim() || undefined,
-        areaSqm: areaVal && !isNaN(areaVal) ? areaVal : undefined
+        areaSqm: areaVal && !isNaN(areaVal) ? areaVal : undefined,
+        residentsCount: residentsVal
       });
       showToast(`Объект «${trimmed}» обновлен`);
       setEditingProperty(null);
@@ -665,6 +794,7 @@ export const UtilitiesTab: React.FC = () => {
         name: trimmed,
         address: propAddress.trim() || undefined,
         areaSqm: areaVal && !isNaN(areaVal) ? areaVal : undefined,
+        residentsCount: residentsVal,
         createdAt: new Date().toISOString()
       });
       showToast(`Объект «${trimmed}» добавлен`);
@@ -673,6 +803,7 @@ export const UtilitiesTab: React.FC = () => {
     setPropName('');
     setPropAddress('');
     setPropArea('');
+    setPropResidents('1');
     loadData();
   };
 
@@ -681,6 +812,7 @@ export const UtilitiesTab: React.FC = () => {
     setPropName(prop.name);
     setPropAddress(prop.address || '');
     setPropArea(prop.areaSqm !== undefined ? String(prop.areaSqm) : '');
+    setPropResidents(String(prop.residentsCount && prop.residentsCount >= 1 ? prop.residentsCount : 1));
   };
 
   // Payment Type CRUD
@@ -729,8 +861,9 @@ export const UtilitiesTab: React.FC = () => {
     const payload: Omit<UtilityPaymentType, 'id' | 'createdAt'> = {
       name: trimmed,
       hasMeter: ptHasMeter,
-      unit: ptUnit.trim() || (ptHasMeter ? 'ед.' : 'мес'),
+      unit: ptUnit.trim() || (ptHasMeter ? 'ед.' : ptPerPerson ? 'чел.' : 'мес'),
       currentTariff: tariffVal,
+      perPerson: ptPerPerson,
       tariffMode: isTiered ? 'tiered' : 'flat',
       tierConfig: tierCfg,
       color: ptColor
@@ -751,6 +884,7 @@ export const UtilitiesTab: React.FC = () => {
     setPtName('');
     setPtTariff('');
     setPtHasMeter(true);
+    setPtPerPerson(false);
     setPtTariffMode('flat');
     setPtTier1Limit(String(DEFAULT_TIER1_LIMIT));
     setPtTier2Limit(String(DEFAULT_TIER2_LIMIT));
@@ -768,6 +902,7 @@ export const UtilitiesTab: React.FC = () => {
     setEditingPaymentType(pt);
     setPtName(pt.name);
     setPtHasMeter(pt.hasMeter);
+    setPtPerPerson(Boolean(pt.perPerson));
     setPtUnit(pt.unit);
     setPtTariff(String(pt.currentTariff));
     setPtTariffMode(isTiered ? 'tiered' : 'flat');
@@ -895,10 +1030,15 @@ export const UtilitiesTab: React.FC = () => {
     const diffPercent =
       prevMonthTotal > 0 ? Math.round((diff / prevMonthTotal) * 1000) / 10 : 0;
 
-    // Total unpaid across all periods
+    // Total unpaid across all periods & past-month debt stats
     const totalAllUnpaid = propertyFilteredRecords
       .filter(r => !r.isPaid)
       .reduce((s, r) => s + r.amount, 0);
+
+    const unpaidDebtRecords = propertyFilteredRecords.filter(
+      r => !r.isPaid && r.recordType === 'debt'
+    );
+    const unpaidDebtTotal = unpaidDebtRecords.reduce((s, r) => s + r.amount, 0);
 
     return {
       targetMonth,
@@ -910,7 +1050,9 @@ export const UtilitiesTab: React.FC = () => {
       diff,
       diffPercent,
       avgMonthly,
-      totalAllUnpaid
+      totalAllUnpaid,
+      unpaidDebtTotal,
+      unpaidDebtCount: unpaidDebtRecords.length
     };
   }, [propertyFilteredRecords, availablePeriods, currentPeriod]);
 
@@ -1037,6 +1179,7 @@ export const UtilitiesTab: React.FC = () => {
       if (filterPeriod !== 'all' && r.period !== filterPeriod) return false;
       if (filterPaidStatus === 'paid' && !r.isPaid) return false;
       if (filterPaidStatus === 'unpaid' && r.isPaid) return false;
+      if (filterPaidStatus === 'debt' && r.recordType !== 'debt') return false;
       return true;
     });
   }, [propertyFilteredRecords, filterServiceId, filterPeriod, filterPaidStatus]);
@@ -1049,12 +1192,13 @@ export const UtilitiesTab: React.FC = () => {
 
   // CSV Export of Utilities Ledger
   const exportUtilitiesCSV = () => {
-    let csv = '\uFEFFМесяц;Дата;Объект недвижимости;Вид платежа;Пред. показания;Тек. показания;Расход;Ед. изм.;Тариф / Ср. тариф (₸);Уровни тарифа;Сумма (₸);Статус;Заметка\n';
+    let csv = '\uFEFFМесяц;Дата;Тип;Объект недвижимости;Вид платежа;Чел.;Пред. показания;Тек. показания;Расход;Ед. изм.;Тариф / Ср. тариф (₸);Уровни тарифа;Сумма (₸);Статус;Заметка\n';
     ledgerRecords.forEach(r => {
       const propNameStr = propertyMap.get(r.propertyId)?.name || 'Объект';
       const pt = paymentTypeMap.get(r.paymentTypeId);
       const ptNameStr = pt?.name || 'Услуга';
       const unitStr = pt?.unit || '';
+      const recTypeStr = r.recordType === 'debt' ? 'Долг' : 'Начисление';
       const statusStr = r.isPaid ? 'Оплачено' : 'К оплате';
       const noteClean = (r.note || '').replace(/;/g, ',');
       let tierDesc = '';
@@ -1066,7 +1210,7 @@ export const UtilitiesTab: React.FC = () => {
         if (b.tier3Units > 0) parts.push(`3 ур (>${b.tier2Limit}): ${b.tier3Units}x${b.tier3Rate}=${b.tier3Amount}`);
         tierDesc = parts.join(' | ');
       }
-      csv += `${r.period};${r.date};${propNameStr};${ptNameStr};${r.previousReading ?? ''};${r.currentReading ?? ''};${r.consumption ?? ''};${unitStr};${r.tariff};${tierDesc};${r.amount};${statusStr};${noteClean}\n`;
+      csv += `${r.period};${r.date};${recTypeStr};${propNameStr};${ptNameStr};${r.residentsCount ?? ''};${r.previousReading ?? ''};${r.currentReading ?? ''};${r.consumption ?? ''};${unitStr};${r.tariff};${tierDesc};${r.amount};${statusStr};${noteClean}\n`;
     });
 
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -1129,10 +1273,18 @@ export const UtilitiesTab: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => openAddRecordModal()}
+              onClick={() => openAddRecordModal(undefined, undefined, 'debt')}
+              className="min-h-[44px] px-3.5 py-2.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 text-sm font-semibold rounded-xl transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            >
+              <Clock className="w-4 h-4" />
+              <span>Внести долг</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openAddRecordModal(undefined, undefined, 'regular')}
               className="min-h-[44px] px-4 py-2.5 bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white text-sm font-semibold rounded-xl shadow-xs transition-all flex items-center gap-2 whitespace-nowrap shrink-0"
             >
               <Plus className="w-4 h-4" />
@@ -1257,15 +1409,19 @@ export const UtilitiesTab: React.FC = () => {
             </div>
 
             <div className="bg-white p-4 rounded-2xl border border-slate-200/90">
-              <div className="text-xs font-medium text-slate-500">Статус оплаты</div>
+              <div className="text-xs font-medium text-slate-500">Статус оплаты и долг</div>
               {kpiStats.totalAllUnpaid > 0 ? (
                 <>
                   <div className="text-xl sm:text-2xl font-bold text-amber-600 mt-1 tabular-nums">
                     {kpiStats.totalAllUnpaid.toLocaleString('ru-RU')} ₸
                   </div>
-                  <div className="text-xs text-amber-700 mt-1 flex items-center gap-1">
+                  <div className="text-xs text-amber-700 mt-1 flex items-center gap-1 tabular-nums">
                     <Clock className="w-3.5 h-3.5 shrink-0" />
-                    <span>Ожидает оплаты</span>
+                    <span>
+                      {kpiStats.unpaidDebtTotal > 0
+                        ? `В т.ч. долг: ${kpiStats.unpaidDebtTotal.toLocaleString('ru-RU')} ₸`
+                        : 'Ожидает оплаты'}
+                    </span>
                   </div>
                 </>
               ) : (
@@ -1526,10 +1682,16 @@ export const UtilitiesTab: React.FC = () => {
                             </div>
                             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-slate-500 mt-1 tabular-nums">
                               <span>{pt.hasMeter ? 'По счетчику' : 'Фиксированный'}</span>
+                              {pt.perPerson && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span>от кол-ва чел.</span>
+                                </>
+                              )}
                               <span aria-hidden="true">·</span>
                               {pt.hasMeter && pt.tariffMode === 'tiered' && pt.tierConfig ? (
                                 <span
-                                  title={`1 ур. до ${pt.tierConfig.tier1Limit}: ${pt.tierConfig.tier1Rate} ₸ · 2 ур. ${pt.tierConfig.tier1Limit}–${pt.tierConfig.tier2Limit}: ${pt.tierConfig.tier2Rate} ₸ · 3 ур. >${pt.tierConfig.tier2Limit}: ${pt.tierConfig.tier3Rate} ₸`}
+                                  title={`1 ур. до ${pt.tierConfig.tier1Limit}${pt.perPerson ? '/чел.' : ''}: ${pt.tierConfig.tier1Rate} ₸ · 2 ур. ${pt.tierConfig.tier1Limit}–${pt.tierConfig.tier2Limit}: ${pt.tierConfig.tier2Rate} ₸ · 3 ур. >${pt.tierConfig.tier2Limit}: ${pt.tierConfig.tier3Rate} ₸`}
                                 >
                                   3 ур.: {pt.tierConfig.tier1Rate}/{pt.tierConfig.tier2Rate}/{pt.tierConfig.tier3Rate} ₸/{pt.unit}
                                 </span>
@@ -1739,7 +1901,8 @@ export const UtilitiesTab: React.FC = () => {
               >
                 <option value="all">Все статусы</option>
                 <option value="paid">Оплачено</option>
-                <option value="unpaid">К оплате</option>
+                <option value="unpaid">К оплате (все)</option>
+                <option value="debt">Долг за прошлые мес.</option>
               </select>
 
               {ledgerRecords.length > 0 && (
@@ -1758,14 +1921,24 @@ export const UtilitiesTab: React.FC = () => {
           {ledgerRecords.length === 0 ? (
             <div className="py-10 text-center border border-dashed border-slate-200 rounded-xl space-y-3">
               <p className="text-sm text-slate-500">Записей по выбранным фильтрам нет</p>
-              <button
-                type="button"
-                onClick={() => openAddRecordModal()}
-                className="min-h-[40px] px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl transition-colors inline-flex items-center gap-1.5"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Добавить запись</span>
-              </button>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => openAddRecordModal(undefined, undefined, 'regular')}
+                  className="min-h-[40px] px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl transition-colors inline-flex items-center gap-1.5"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Добавить запись</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openAddRecordModal(undefined, undefined, 'debt')}
+                  className="min-h-[40px] px-4 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold rounded-xl transition-colors inline-flex items-center gap-1.5"
+                >
+                  <Clock className="w-4 h-4" />
+                  <span>Внести долг</span>
+                </button>
+              </div>
             </div>
           ) : (
             <div className="divide-y divide-slate-100">
@@ -1775,6 +1948,7 @@ export const UtilitiesTab: React.FC = () => {
                 const serviceName = pt?.name || 'Услуга';
                 const unit = pt?.unit || '';
                 const color = pt?.color || '#3b82f6';
+                const isDebtRecord = rec.recordType === 'debt';
 
                 return (
                   <div
@@ -1789,6 +1963,15 @@ export const UtilitiesTab: React.FC = () => {
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                           <span className="font-bold text-slate-900 text-sm">{serviceName}</span>
+                          {isDebtRecord && (
+                            <>
+                              <span aria-hidden="true" className="text-slate-300">·</span>
+                              <span className="text-xs font-semibold text-amber-700">
+                                Долг за прошлые мес.
+                              </span>
+                            </>
+                          )}
+                          <span aria-hidden="true" className="text-slate-300">·</span>
                           <span className="text-xs text-slate-500">
                             {prop?.name || 'Объект'}
                           </span>
@@ -1799,6 +1982,12 @@ export const UtilitiesTab: React.FC = () => {
                         </div>
 
                         <div className="text-xs text-slate-600 flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
+                          {rec.residentsCount !== undefined && rec.residentsCount > 0 && (
+                            <>
+                              <span>{rec.residentsCount} чел.</span>
+                              <span aria-hidden="true" className="text-slate-300">·</span>
+                            </>
+                          )}
                           {rec.hasMeter ? (
                             <>
                               <span>
@@ -1811,15 +2000,19 @@ export const UtilitiesTab: React.FC = () => {
                               <span aria-hidden="true" className="text-slate-300">·</span>
                             </>
                           ) : null}
-                          <span>
-                            {rec.tariffMode === 'tiered' && rec.tierBreakdown
-                              ? `Ср. тариф: ${rec.tariff.toLocaleString('ru-RU')} ₸${unit ? `/${unit}` : ''}`
-                              : `Тариф: ${rec.tariff.toLocaleString('ru-RU')} ₸${unit ? `/${unit}` : ''}`}
-                          </span>
+                          {(!isDebtRecord || rec.tariff > 0) && (
+                            <span>
+                              {rec.tariffMode === 'tiered' && rec.tierBreakdown
+                                ? `Ср. тариф: ${rec.tariff.toLocaleString('ru-RU')} ₸${unit ? `/${unit}` : ''}`
+                                : `Тариф: ${rec.tariff.toLocaleString('ru-RU')} ₸${unit ? `/${unit}` : ''}`}
+                            </span>
+                          )}
                           {rec.note && (
                             <>
-                              <span aria-hidden="true" className="text-slate-300">·</span>
-                              <span className="text-slate-500 truncate max-w-[220px]">
+                              {(!isDebtRecord || rec.tariff > 0 || rec.hasMeter || (rec.residentsCount ?? 0) > 0) && (
+                                <span aria-hidden="true" className="text-slate-300">·</span>
+                              )}
+                              <span className="text-slate-500 truncate max-w-[240px]">
                                 {rec.note}
                               </span>
                             </>
@@ -1928,7 +2121,7 @@ export const UtilitiesTab: React.FC = () => {
             </div>
 
             <form onSubmit={handleSaveProperty} className="space-y-3 pb-4 border-b border-slate-100">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-medium text-slate-700 mb-1">
                     Название объекта *
@@ -1940,6 +2133,20 @@ export const UtilitiesTab: React.FC = () => {
                     value={propName}
                     onChange={e => setPropName(e.target.value)}
                     className="w-full min-h-[42px] px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Проживает (чел.)
+                  </label>
+                  <input
+                    type="number"
+                    step="1"
+                    min="1"
+                    placeholder="1"
+                    value={propResidents}
+                    onChange={e => setPropResidents(e.target.value)}
+                    className="w-full min-h-[42px] px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 tabular-nums"
                   />
                 </div>
                 <div>
@@ -1987,6 +2194,7 @@ export const UtilitiesTab: React.FC = () => {
                       setPropName('');
                       setPropAddress('');
                       setPropArea('');
+                      setPropResidents('1');
                     }}
                     className="min-h-[42px] px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
                   >
@@ -2005,6 +2213,7 @@ export const UtilitiesTab: React.FC = () => {
                 {properties.map(prop => {
                   const linkedRecs = records.filter(r => r.propertyId === prop.id);
                   const totalSpent = linkedRecs.reduce((s, r) => s + r.amount, 0);
+                  const resCount = prop.residentsCount && prop.residentsCount >= 1 ? prop.residentsCount : 1;
                   return (
                     <div
                       key={prop.id}
@@ -2015,9 +2224,11 @@ export const UtilitiesTab: React.FC = () => {
                           {prop.name}
                         </div>
                         <div className="text-xs text-slate-500 flex flex-wrap items-center gap-1.5 mt-0.5 tabular-nums">
+                          <span>{resCount} чел.</span>
+                          <span aria-hidden="true">·</span>
                           {prop.address && (
                             <>
-                              <span className="truncate max-w-[180px]">{prop.address}</span>
+                              <span className="truncate max-w-[160px]">{prop.address}</span>
                               <span aria-hidden="true">·</span>
                             </>
                           )}
@@ -2105,7 +2316,7 @@ export const UtilitiesTab: React.FC = () => {
                       type="button"
                       onClick={() => {
                         setPtHasMeter(true);
-                        if (ptUnit === 'мес') setPtUnit('кВт·ч');
+                        if (ptUnit === 'мес' || ptUnit === 'чел.') setPtUnit('кВт·ч');
                       }}
                       className={`text-xs font-semibold rounded-lg transition-colors ${
                         ptHasMeter
@@ -2119,7 +2330,8 @@ export const UtilitiesTab: React.FC = () => {
                       type="button"
                       onClick={() => {
                         setPtHasMeter(false);
-                        setPtUnit('мес');
+                        setPtTariffMode('flat');
+                        setPtUnit(ptPerPerson ? 'чел.' : 'мес');
                       }}
                       className={`text-xs font-semibold rounded-lg transition-colors ${
                         !ptHasMeter
@@ -2186,15 +2398,35 @@ export const UtilitiesTab: React.FC = () => {
                 )}
               </div>
 
+              <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer select-none py-0.5">
+                <input
+                  type="checkbox"
+                  checked={ptPerPerson}
+                  onChange={e => {
+                    const checked = e.target.checked;
+                    setPtPerPerson(checked);
+                    if (!ptHasMeter) {
+                      setPtUnit(checked ? 'чел.' : 'мес');
+                    }
+                  }}
+                  className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                />
+                <span>
+                  {ptHasMeter
+                    ? 'Тарификация зависит от количества людей (нормы на 1 чел.)'
+                    : 'Тарифицируется от количества людей (тариф × чел.)'}
+                </span>
+              </label>
+
               {ptHasMeter && ptTariffMode === 'tiered' ? (
                 <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 space-y-2.5">
                   <div className="text-xs font-semibold text-slate-700">
-                    Трехуровневая шкала тарифов ({ptUnit})
+                    Трехуровневая шкала тарифов ({ptPerPerson ? `${ptUnit} на 1 чел.` : ptUnit})
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                     <div>
                       <label className="block text-[11px] font-medium text-slate-600 mb-1">
-                        1 ур. до ({ptUnit})
+                        1 ур. до{ptPerPerson ? ' /чел' : ''}
                       </label>
                       <input
                         type="number"
@@ -2222,7 +2454,7 @@ export const UtilitiesTab: React.FC = () => {
                     </div>
                     <div>
                       <label className="block text-[11px] font-medium text-slate-600 mb-1">
-                        2 ур. до ({ptUnit})
+                        2 ур. до{ptPerPerson ? ' /чел' : ''}
                       </label>
                       <input
                         type="number"
@@ -2267,7 +2499,11 @@ export const UtilitiesTab: React.FC = () => {
               ) : (
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">
-                    {ptHasMeter ? 'Тариф (₸ / ед.) *' : 'Сумма / тариф (₸) *'}
+                    {ptHasMeter
+                      ? 'Тариф (₸ / ед.) *'
+                      : ptPerPerson
+                        ? 'Тариф за 1 человека (₸) *'
+                        : 'Сумма / тариф (₸) *'}
                   </label>
                   <input
                     type="number"
@@ -2318,6 +2554,7 @@ export const UtilitiesTab: React.FC = () => {
                       setPtName('');
                       setPtTariff('');
                       setPtHasMeter(true);
+                      setPtPerPerson(false);
                       setPtTariffMode('flat');
                       setPtTier1Limit(String(DEFAULT_TIER1_LIMIT));
                       setPtTier2Limit(String(DEFAULT_TIER2_LIMIT));
@@ -2369,6 +2606,12 @@ export const UtilitiesTab: React.FC = () => {
                                     : 'По счетчику'
                                   : 'Фиксированный'}
                               </span>
+                              {pt.perPerson && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span>от кол-ва чел.</span>
+                                </>
+                              )}
                               <span aria-hidden="true">·</span>
                               <span>{pt.unit}</span>
                               <span aria-hidden="true">·</span>
@@ -2376,7 +2619,7 @@ export const UtilitiesTab: React.FC = () => {
                             </div>
                             {isTieredPt && !isEditingInline && (
                               <div className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
-                                до {tierCfg.tier1Limit}: <strong className="text-slate-700">{tierCfg.tier1Rate} ₸</strong>
+                                до {tierCfg.tier1Limit}{pt.perPerson ? '/чел' : ''}: <strong className="text-slate-700">{tierCfg.tier1Rate} ₸</strong>
                                 {' · '}
                                 {tierCfg.tier1Limit}–{tierCfg.tier2Limit}: <strong className="text-slate-700">{tierCfg.tier2Rate} ₸</strong>
                                 {' · '}
@@ -2538,7 +2781,11 @@ export const UtilitiesTab: React.FC = () => {
           <div className="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
             <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900">
-                {editingRecord ? 'Редактировать запись' : 'Внести показания и тариф'}
+                {editingRecord
+                  ? 'Редактировать запись'
+                  : formRecordType === 'debt'
+                    ? 'Внести долг за прошлые месяцы'
+                    : 'Внести показания и тариф'}
               </h3>
               <button
                 type="button"
@@ -2563,6 +2810,66 @@ export const UtilitiesTab: React.FC = () => {
                 </div>
               )}
 
+              {/* Record Kind Switcher: Regular vs Past Debt */}
+              <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFormRecordType('regular');
+                    setFormPeriod(currentPeriod);
+                    setFormIsPaid(true);
+                    setFormUpdateDefaultTariff(true);
+                    if (!editingRecord) {
+                      prefillForSelection(
+                        formPropertyId,
+                        formPaymentTypeId,
+                        currentPeriod,
+                        records,
+                        paymentTypes,
+                        properties,
+                        'regular'
+                      );
+                    }
+                  }}
+                  className={`min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
+                    formRecordType === 'regular'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Показания / начисление
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const prevP = getPreviousPeriod();
+                    setFormRecordType('debt');
+                    setFormPeriod(prevP);
+                    setFormIsPaid(false);
+                    setFormUpdateDefaultTariff(false);
+                    setIsAmountManual(true);
+                    if (!editingRecord) {
+                      prefillForSelection(
+                        formPropertyId,
+                        formPaymentTypeId,
+                        prevP,
+                        records,
+                        paymentTypes,
+                        properties,
+                        'debt'
+                      );
+                    }
+                  }}
+                  className={`min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
+                    formRecordType === 'debt'
+                      ? 'bg-amber-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Долг за прошлые месяцы
+                </button>
+              </div>
+
               {/* Property & Service selectors */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -2580,7 +2887,9 @@ export const UtilitiesTab: React.FC = () => {
                           formPaymentTypeId,
                           formPeriod,
                           records,
-                          paymentTypes
+                          paymentTypes,
+                          properties,
+                          formRecordType
                         );
                       }
                     }}
@@ -2588,7 +2897,7 @@ export const UtilitiesTab: React.FC = () => {
                   >
                     {properties.map(p => (
                       <option key={p.id} value={p.id}>
-                        {p.name}
+                        {p.name} ({p.residentsCount || 1} чел.)
                       </option>
                     ))}
                   </select>
@@ -2610,7 +2919,9 @@ export const UtilitiesTab: React.FC = () => {
                           nextPtId,
                           formPeriod,
                           records,
-                          paymentTypes
+                          paymentTypes,
+                          properties,
+                          formRecordType
                         );
                       }
                     }}
@@ -2629,7 +2940,7 @@ export const UtilitiesTab: React.FC = () => {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">
-                    Расчетный месяц
+                    {formRecordType === 'debt' ? 'Месяц задолженности' : 'Расчетный месяц'}
                   </label>
                   <input
                     type="month"
@@ -2644,7 +2955,9 @@ export const UtilitiesTab: React.FC = () => {
                           formPaymentTypeId,
                           nextPeriod,
                           records,
-                          paymentTypes
+                          paymentTypes,
+                          properties,
+                          formRecordType
                         );
                       }
                     }}
@@ -2653,7 +2966,7 @@ export const UtilitiesTab: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">
-                    Дата внесения / оплаты
+                    {formRecordType === 'debt' ? 'Дата фиксации долга' : 'Дата внесения / оплаты'}
                   </label>
                   <input
                     type="date"
@@ -2665,7 +2978,54 @@ export const UtilitiesTab: React.FC = () => {
                 </div>
               </div>
 
-              {/* Meter Readings Block (if metered) */}
+              {/* Debt Mode Quick Amount + Optional Readings Toggle */}
+              {formRecordType === 'debt' && (
+                <div className="p-3.5 bg-amber-50/70 border border-amber-200/80 rounded-xl space-y-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-amber-900 mb-1">
+                      Сумма долга за прошлый период (₸) *
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      required
+                      placeholder="Например: 12500"
+                      value={
+                        debtIncludeReadings && !isAmountManual
+                          ? String(computedAutoAmount)
+                          : formAmountOverride
+                      }
+                      onChange={e => {
+                        setIsAmountManual(true);
+                        setFormAmountOverride(e.target.value);
+                      }}
+                      className="w-full min-h-[44px] px-3 py-2 text-base font-bold text-slate-900 bg-white border border-amber-300 rounded-xl tabular-nums focus:ring-2 focus:ring-amber-500"
+                    />
+                  </div>
+                  {(activeFormPaymentType?.hasMeter ?? activeFormBaseHasMeter) && (
+                    <label className="flex items-center gap-2 text-xs font-medium text-amber-900 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={debtIncludeReadings}
+                        onChange={e => {
+                          const checked = e.target.checked;
+                          setDebtIncludeReadings(checked);
+                          if (checked) {
+                            setIsAmountManual(false);
+                          } else {
+                            setIsAmountManual(true);
+                          }
+                        }}
+                        className="rounded border-amber-300 text-amber-600 focus:ring-amber-500"
+                      />
+                      <span>Также указать показания счетчика и тариф (необязательно)</span>
+                    </label>
+                  )}
+                </div>
+              )}
+
+              {/* Meter Readings Block (if metered and either regular or debt-with-readings) */}
               {activeFormHasMeter && (
                 <div className="grid grid-cols-2 gap-3 pt-1">
                   <div>
@@ -2704,223 +3064,319 @@ export const UtilitiesTab: React.FC = () => {
                 </div>
               )}
 
-              {/* Tariff & Final Amount */}
-              {activeFormHasMeter && (
-                <div className="flex items-center justify-between gap-2 pt-1">
-                  <span className="text-xs font-medium text-slate-700">Схема тарифа</span>
-                  <div className="inline-flex p-0.5 bg-slate-100 rounded-lg">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setFormTariffMode('flat');
+              {/* Per-Person Toggle & Residents Count (for regular records OR debt with readings) */}
+              {(formRecordType === 'regular' || debtIncludeReadings) && (
+                <div className="flex flex-wrap items-center justify-between gap-3 py-2 px-3 bg-slate-50 rounded-xl border border-slate-200/70">
+                  <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={formPerPerson}
+                      onChange={e => {
+                        setFormPerPerson(e.target.checked);
                         setIsAmountManual(false);
                       }}
-                      className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors ${
-                        formTariffMode === 'flat'
-                          ? 'bg-white text-slate-900 shadow-2xs'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      Единый тариф
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setFormTariffMode('tiered');
-                        setIsAmountManual(false);
-                      }}
-                      className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors ${
-                        formTariffMode === 'tiered'
-                          ? 'bg-white text-slate-900 shadow-2xs'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      3 уровня (по объему)
-                    </button>
-                  </div>
+                      className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                    />
+                    <span>Учитывать кол-во людей</span>
+                  </label>
+
+                  {formPerPerson && (
+                    <div className="flex items-center gap-2">
+                      <label className="text-xs font-medium text-slate-600">
+                        Человек:
+                      </label>
+                      <input
+                        type="number"
+                        step="1"
+                        min="1"
+                        required
+                        value={formResidentsCount}
+                        onChange={e => {
+                          setFormResidentsCount(e.target.value);
+                          setIsAmountManual(false);
+                        }}
+                        className="w-20 min-h-[36px] px-2.5 py-1 text-sm font-bold text-slate-900 bg-white border border-slate-300 rounded-lg tabular-nums focus:ring-2 focus:ring-blue-500"
+                      />
+                    </div>
+                  )}
                 </div>
               )}
 
-              {activeFormHasMeter && formTariffMode === 'tiered' ? (
-                <div className="space-y-3 p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
-                  <div className="grid grid-cols-3 gap-2">
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                        1 ур. до {formTier1Limit} {activeFormPaymentType?.unit || 'кВт·ч'}
-                      </label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        required
-                        value={formTier1Rate}
-                        onChange={e => {
-                          setFormTier1Rate(e.target.value);
-                          setIsAmountManual(false);
-                        }}
-                        className="w-full min-h-[40px] px-2.5 py-1.5 text-sm font-semibold border border-slate-200 rounded-xl bg-white tabular-nums focus:ring-2 focus:ring-blue-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                        2 ур. {formTier1Limit}–{formTier2Limit}
-                      </label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        required
-                        value={formTier2Rate}
-                        onChange={e => {
-                          setFormTier2Rate(e.target.value);
-                          setIsAmountManual(false);
-                        }}
-                        className="w-full min-h-[40px] px-2.5 py-1.5 text-sm font-semibold border border-slate-200 rounded-xl bg-white tabular-nums focus:ring-2 focus:ring-blue-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                        3 ур. &gt;{formTier2Limit}
-                      </label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        required
-                        value={formTier3Rate}
-                        onChange={e => {
-                          setFormTier3Rate(e.target.value);
-                          setIsAmountManual(false);
-                        }}
-                        className="w-full min-h-[40px] px-2.5 py-1.5 text-sm font-semibold border border-slate-200 rounded-xl bg-white tabular-nums focus:ring-2 focus:ring-blue-500"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Live 3-tier breakdown */}
-                  {computedTierPreview && (
-                    <div className="pt-2 border-t border-slate-200/80 space-y-1 text-xs text-slate-700 tabular-nums">
-                      <div className="flex items-center justify-between">
-                        <span className="text-slate-600">
-                          1 уровень (до {computedTierPreview.breakdown.tier1Limit}):{' '}
-                          {computedTierPreview.breakdown.tier1Units} × {computedTierPreview.breakdown.tier1Rate} ₸
-                        </span>
-                        <span className="font-semibold text-slate-900">
-                          {computedTierPreview.breakdown.tier1Amount.toLocaleString('ru-RU')} ₸
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-slate-600">
-                          2 уровень ({computedTierPreview.breakdown.tier1Limit}–{computedTierPreview.breakdown.tier2Limit}):{' '}
-                          {computedTierPreview.breakdown.tier2Units} × {computedTierPreview.breakdown.tier2Rate} ₸
-                        </span>
-                        <span className="font-semibold text-slate-900">
-                          {computedTierPreview.breakdown.tier2Amount.toLocaleString('ru-RU')} ₸
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-slate-600">
-                          3 уровень (более {computedTierPreview.breakdown.tier2Limit}):{' '}
-                          {computedTierPreview.breakdown.tier3Units} × {computedTierPreview.breakdown.tier3Rate} ₸
-                        </span>
-                        <span className="font-semibold text-slate-900">
-                          {computedTierPreview.breakdown.tier3Amount.toLocaleString('ru-RU')} ₸
-                        </span>
+              {/* Tariff & Final Amount (shown for regular records or debt with readings) */}
+              {(formRecordType === 'regular' || debtIncludeReadings) && (
+                <>
+                  {activeFormHasMeter && (
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <span className="text-xs font-medium text-slate-700">Схема тарифа</span>
+                      <div className="inline-flex p-0.5 bg-slate-100 rounded-lg">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFormTariffMode('flat');
+                            setIsAmountManual(false);
+                          }}
+                          className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors ${
+                            formTariffMode === 'flat'
+                              ? 'bg-white text-slate-900 shadow-2xs'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          Единый тариф
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFormTariffMode('tiered');
+                            setIsAmountManual(false);
+                          }}
+                          className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors ${
+                            formTariffMode === 'tiered'
+                              ? 'bg-white text-slate-900 shadow-2xs'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          3 уровня (по объему)
+                        </button>
                       </div>
                     </div>
                   )}
 
-                  <div className="grid grid-cols-2 gap-3 pt-1">
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-600 mb-1">
-                        Расход ({activeFormPaymentType?.unit || 'кВт·ч'})
-                      </label>
-                      <div className="min-h-[42px] px-3 py-2 text-sm font-semibold text-slate-900 bg-white border border-slate-200 rounded-xl flex items-center tabular-nums">
-                        {computedConsumption} {activeFormPaymentType?.unit}
+                  {activeFormHasMeter && formTariffMode === 'tiered' ? (
+                    <div className="space-y-3 p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
+                      <div className="text-[11px] font-medium text-slate-600">
+                        Пороги {formPerPerson ? `(на 1 чел., для ${parsedFormResidents} чел. умножаются автоматически)` : '(общие)'} и тарифы:
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                        <div>
+                          <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                            1 ур. до{formPerPerson ? ' /чел' : ''}
+                          </label>
+                          <input
+                            type="number"
+                            step="1"
+                            min="1"
+                            required
+                            value={formTier1Limit}
+                            onChange={e => {
+                              setFormTier1Limit(e.target.value);
+                              setIsAmountManual(false);
+                            }}
+                            className="w-full min-h-[38px] px-2.5 py-1.5 text-xs font-semibold border border-slate-200 rounded-xl bg-white tabular-nums focus:ring-2 focus:ring-blue-500"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                            Тариф 1 (₸)
+                          </label>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            required
+                            value={formTier1Rate}
+                            onChange={e => {
+                              setFormTier1Rate(e.target.value);
+                              setIsAmountManual(false);
+                            }}
+                            className="w-full min-h-[38px] px-2.5 py-1.5 text-xs font-semibold border border-slate-200 rounded-xl bg-white tabular-nums focus:ring-2 focus:ring-blue-500"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                            2 ур. до{formPerPerson ? ' /чел' : ''}
+                          </label>
+                          <input
+                            type="number"
+                            step="1"
+                            min="1"
+                            required
+                            value={formTier2Limit}
+                            onChange={e => {
+                              setFormTier2Limit(e.target.value);
+                              setIsAmountManual(false);
+                            }}
+                            className="w-full min-h-[38px] px-2.5 py-1.5 text-xs font-semibold border border-slate-200 rounded-xl bg-white tabular-nums focus:ring-2 focus:ring-blue-500"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                            Тариф 2 (₸)
+                          </label>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            required
+                            value={formTier2Rate}
+                            onChange={e => {
+                              setFormTier2Rate(e.target.value);
+                              setIsAmountManual(false);
+                            }}
+                            className="w-full min-h-[38px] px-2.5 py-1.5 text-xs font-semibold border border-slate-200 rounded-xl bg-white tabular-nums focus:ring-2 focus:ring-blue-500"
+                          />
+                        </div>
+                        <div className="col-span-2 sm:col-span-1">
+                          <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                            Тариф 3 (₸)
+                          </label>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            required
+                            value={formTier3Rate}
+                            onChange={e => {
+                              setFormTier3Rate(e.target.value);
+                              setIsAmountManual(false);
+                            }}
+                            className="w-full min-h-[38px] px-2.5 py-1.5 text-xs font-semibold border border-slate-200 rounded-xl bg-white tabular-nums focus:ring-2 focus:ring-blue-500"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Live 3-tier breakdown */}
+                      {computedTierPreview && (
+                        <div className="pt-2 border-t border-slate-200/80 space-y-1 text-xs text-slate-700 tabular-nums">
+                          {formPerPerson && (
+                            <div className="text-[11px] text-slate-500 pb-0.5">
+                              Итоговые лимиты для {parsedFormResidents} чел.: до {computedTierPreview.breakdown.tier1Limit} · {computedTierPreview.breakdown.tier1Limit}–{computedTierPreview.breakdown.tier2Limit} · &gt;{computedTierPreview.breakdown.tier2Limit} {activeFormPaymentType?.unit}
+                            </div>
+                          )}
+                          <div className="flex items-center justify-between">
+                            <span className="text-slate-600">
+                              1 уровень (до {computedTierPreview.breakdown.tier1Limit}):{' '}
+                              {computedTierPreview.breakdown.tier1Units} × {computedTierPreview.breakdown.tier1Rate} ₸
+                            </span>
+                            <span className="font-semibold text-slate-900">
+                              {computedTierPreview.breakdown.tier1Amount.toLocaleString('ru-RU')} ₸
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-slate-600">
+                              2 уровень ({computedTierPreview.breakdown.tier1Limit}–{computedTierPreview.breakdown.tier2Limit}):{' '}
+                              {computedTierPreview.breakdown.tier2Units} × {computedTierPreview.breakdown.tier2Rate} ₸
+                            </span>
+                            <span className="font-semibold text-slate-900">
+                              {computedTierPreview.breakdown.tier2Amount.toLocaleString('ru-RU')} ₸
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-slate-600">
+                              3 уровень (более {computedTierPreview.breakdown.tier2Limit}):{' '}
+                              {computedTierPreview.breakdown.tier3Units} × {computedTierPreview.breakdown.tier3Rate} ₸
+                            </span>
+                            <span className="font-semibold text-slate-900">
+                              {computedTierPreview.breakdown.tier3Amount.toLocaleString('ru-RU')} ₸
+                            </span>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-2 gap-3 pt-1">
+                        <div>
+                          <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                            Расход ({activeFormPaymentType?.unit || 'кВт·ч'})
+                          </label>
+                          <div className="min-h-[42px] px-3 py-2 text-sm font-semibold text-slate-900 bg-white border border-slate-200 rounded-xl flex items-center tabular-nums">
+                            {computedConsumption} {activeFormPaymentType?.unit}
+                          </div>
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                            Итого к оплате (₸)
+                          </label>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            required
+                            value={
+                              isAmountManual
+                                ? formAmountOverride
+                                : String(computedAutoAmount)
+                            }
+                            onChange={e => {
+                              setIsAmountManual(true);
+                              setFormAmountOverride(e.target.value);
+                            }}
+                            className="w-full min-h-[42px] px-3 py-2 text-sm font-bold text-slate-900 bg-white border border-slate-200 rounded-xl tabular-nums focus:ring-2 focus:ring-blue-500"
+                          />
+                        </div>
                       </div>
                     </div>
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                        Итого к оплате (₸)
-                      </label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        required
-                        value={
-                          isAmountManual
-                            ? formAmountOverride
-                            : String(computedAutoAmount)
-                        }
-                        onChange={e => {
-                          setIsAmountManual(true);
-                          setFormAmountOverride(e.target.value);
-                        }}
-                        className="w-full min-h-[42px] px-3 py-2 text-sm font-bold text-slate-900 bg-white border border-slate-200 rounded-xl tabular-nums focus:ring-2 focus:ring-blue-500"
-                      />
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">
-                        Тариф (₸{activeFormPaymentType?.unit ? ` / ${activeFormPaymentType.unit}` : ''})
-                      </label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        required
-                        value={formTariff}
-                        onChange={e => {
-                          setFormTariff(e.target.value);
-                          if (!activeFormHasMeter) {
-                            setFormAmountOverride(e.target.value);
-                          }
-                        }}
-                        className="w-full min-h-[44px] px-3 py-2 text-sm font-semibold border border-slate-200 rounded-xl tabular-nums focus:ring-2 focus:ring-blue-500"
-                      />
-                    </div>
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-medium text-slate-700 mb-1">
+                            {!activeFormHasMeter && formPerPerson
+                              ? 'Тариф за 1 чел. (₸)'
+                              : `Тариф (₸${activeFormPaymentType?.unit ? ` / ${activeFormPaymentType.unit}` : ''})`}
+                          </label>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            required
+                            value={formTariff}
+                            onChange={e => {
+                              setFormTariff(e.target.value);
+                              if (!activeFormHasMeter) {
+                                setIsAmountManual(false);
+                              }
+                            }}
+                            className="w-full min-h-[44px] px-3 py-2 text-sm font-semibold border border-slate-200 rounded-xl tabular-nums focus:ring-2 focus:ring-blue-500"
+                          />
+                        </div>
 
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">
-                        Итого к оплате (₸)
-                      </label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        required
-                        value={
-                          isAmountManual
-                            ? formAmountOverride
-                            : String(computedAutoAmount)
-                        }
-                        onChange={e => {
-                          setIsAmountManual(true);
-                          setFormAmountOverride(e.target.value);
-                        }}
-                        className="w-full min-h-[44px] px-3 py-2 text-sm font-bold text-slate-900 border border-slate-200 rounded-xl tabular-nums focus:ring-2 focus:ring-blue-500"
-                      />
-                    </div>
-                  </div>
+                        <div>
+                          <label className="block text-xs font-medium text-slate-700 mb-1">
+                            Итого к оплате (₸)
+                          </label>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            required
+                            value={
+                              isAmountManual
+                                ? formAmountOverride
+                                : String(computedAutoAmount)
+                            }
+                            onChange={e => {
+                              setIsAmountManual(true);
+                              setFormAmountOverride(e.target.value);
+                            }}
+                            className="w-full min-h-[44px] px-3 py-2 text-sm font-bold text-slate-900 border border-slate-200 rounded-xl tabular-nums focus:ring-2 focus:ring-blue-500"
+                          />
+                        </div>
+                      </div>
 
-                  {/* Clean Calculation Summary Line */}
-                  {activeFormHasMeter && (
-                    <div className="py-2.5 px-3.5 bg-slate-50 rounded-xl flex items-center justify-between text-xs text-slate-700 tabular-nums">
-                      <span>
-                        Расход:{' '}
-                        <strong className={computedConsumption < 0 ? 'text-rose-600' : 'text-slate-900'}>
-                          {computedConsumption} {activeFormPaymentType?.unit}
-                        </strong>
-                      </span>
-                      <span>
-                        К начислению: <strong className="text-slate-900">{effectiveAmount.toLocaleString('ru-RU')} ₸</strong>
-                      </span>
-                    </div>
+                      {/* Clean Calculation Summary Line */}
+                      {activeFormHasMeter ? (
+                        <div className="py-2.5 px-3.5 bg-slate-50 rounded-xl flex items-center justify-between text-xs text-slate-700 tabular-nums">
+                          <span>
+                            Расход:{' '}
+                            <strong className={computedConsumption < 0 ? 'text-rose-600' : 'text-slate-900'}>
+                              {computedConsumption} {activeFormPaymentType?.unit}
+                            </strong>
+                          </span>
+                          <span>
+                            К начислению: <strong className="text-slate-900">{effectiveAmount.toLocaleString('ru-RU')} ₸</strong>
+                          </span>
+                        </div>
+                      ) : formPerPerson ? (
+                        <div className="py-2.5 px-3.5 bg-slate-50 rounded-xl flex items-center justify-between text-xs text-slate-700 tabular-nums">
+                          <span>
+                            Расчет: <strong>{parsedFormResidents} чел. × {(parseFloat(formTariff) || 0).toLocaleString('ru-RU')} ₸</strong>
+                          </span>
+                          <span>
+                            Итого: <strong className="text-slate-900">{effectiveAmount.toLocaleString('ru-RU')} ₸</strong>
+                          </span>
+                        </div>
+                      ) : null}
+                    </>
                   )}
                 </>
               )}
@@ -2963,7 +3419,7 @@ export const UtilitiesTab: React.FC = () => {
                   </label>
                   <input
                     type="text"
-                    placeholder="Лицевой счет, квитанция..."
+                    placeholder={formRecordType === 'debt' ? 'Например: Долг за прошлые месяцы...' : 'Лицевой счет, квитанция...'}
                     value={formNote}
                     onChange={e => setFormNote(e.target.value)}
                     className="w-full min-h-[42px] px-3 py-2 text-sm border border-slate-200 rounded-xl"
@@ -2973,15 +3429,17 @@ export const UtilitiesTab: React.FC = () => {
 
               {/* Checkboxes */}
               <div className="space-y-2 pt-1">
-                <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={formUpdateDefaultTariff}
-                    onChange={e => setFormUpdateDefaultTariff(e.target.checked)}
-                    className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                  />
-                  <span>Сохранить этот тариф как текущий по умолчанию</span>
-                </label>
+                {formRecordType !== 'debt' && (
+                  <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={formUpdateDefaultTariff}
+                      onChange={e => setFormUpdateDefaultTariff(e.target.checked)}
+                      className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                    />
+                    <span>Сохранить этот тариф как текущий по умолчанию</span>
+                  </label>
+                )}
 
                 {!editingRecord && (
                   <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">

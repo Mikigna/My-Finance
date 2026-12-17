@@ -198,6 +198,50 @@ export class FinanceDatabase extends Dexie {
         }
       });
     });
+
+    // Версия 9 (Тарификация по количеству людей для мусора и электричества + учет долга за прошлые месяцы)
+    this.version(9).stores({
+      expenses: '++id, amount, category, method, date, type, expenseRole, budgetDestination, incomeFrequency',
+      categories: '++id, name, type',
+      methods: '++id, name',
+      budgets: '++id, period, category, type, [period+category]',
+      reallocations: '++id, period, date',
+      freedomSources: '++id, name, currency, incomeType',
+      freedomCurrencies: '++id, code',
+      freedomSettings: '++id',
+      utilityProperties: '++id, name',
+      utilityPaymentTypes: '++id, name, hasMeter',
+      utilityRecords: '++id, propertyId, paymentTypeId, period, date, isPaid, [propertyId+paymentTypeId]'
+    }).upgrade(async (tx) => {
+      const propsTable = tx.table('utilityProperties');
+      await propsTable.toCollection().modify((prop: any) => {
+        if (typeof prop.residentsCount !== 'number' || prop.residentsCount < 1) {
+          prop.residentsCount = 1;
+        }
+      });
+
+      const paymentTypesTable = tx.table('utilityPaymentTypes');
+      await paymentTypesTable.toCollection().modify((pt: any) => {
+        const lower = (pt.name || '').toLowerCase();
+        if (pt.perPerson === undefined) {
+          if (lower.includes('мусор') || lower.includes('электр') || lower.includes('свет')) {
+            pt.perPerson = true;
+            if (lower.includes('мусор') && (!pt.unit || pt.unit === 'мес')) {
+              pt.unit = 'чел.';
+            }
+          } else {
+            pt.perPerson = false;
+          }
+        }
+      });
+
+      const recordsTable = tx.table('utilityRecords');
+      await recordsTable.toCollection().modify((rec: any) => {
+        if (!rec.recordType) {
+          rec.recordType = 'regular';
+        }
+      });
+    });
   }
 }
 
@@ -308,6 +352,7 @@ export async function seedInitialData(): Promise<void> {
           await db.utilityProperties.add({
             name: 'Квартира',
             address: 'Основное жилье',
+            residentsCount: 1,
             createdAt: new Date().toISOString()
           });
         }
@@ -320,6 +365,7 @@ export async function seedInitialData(): Promise<void> {
               hasMeter: true,
               unit: 'кВт·ч',
               currentTariff: 25,
+              perPerson: true,
               tariffMode: 'tiered',
               tierConfig: {
                 tier1Limit: 400,
@@ -331,13 +377,13 @@ export async function seedInitialData(): Promise<void> {
               color: '#f59e0b',
               createdAt: nowIso
             },
-            { name: 'Холодная вода', hasMeter: true, unit: 'м³', currentTariff: 120, tariffMode: 'flat', color: '#0ea5e9', createdAt: nowIso },
-            { name: 'Горячая вода', hasMeter: true, unit: 'м³', currentTariff: 450, tariffMode: 'flat', color: '#ef4444', createdAt: nowIso },
-            { name: 'Отопление', hasMeter: false, unit: 'мес', currentTariff: 5500, tariffMode: 'flat', color: '#f97316', createdAt: nowIso },
-            { name: 'Вывоз мусора', hasMeter: false, unit: 'мес', currentTariff: 750, tariffMode: 'flat', color: '#64748b', createdAt: nowIso },
-            { name: 'Газ', hasMeter: true, unit: 'м³', currentTariff: 35, tariffMode: 'flat', color: '#06b6d4', createdAt: nowIso },
-            { name: 'КСК / ОСИ', hasMeter: false, unit: 'мес', currentTariff: 3500, tariffMode: 'flat', color: '#8b5cf6', createdAt: nowIso },
-            { name: 'Интернет и ТВ', hasMeter: false, unit: 'мес', currentTariff: 6500, tariffMode: 'flat', color: '#3b82f6', createdAt: nowIso }
+            { name: 'Холодная вода', hasMeter: true, unit: 'м³', currentTariff: 120, perPerson: false, tariffMode: 'flat', color: '#0ea5e9', createdAt: nowIso },
+            { name: 'Горячая вода', hasMeter: true, unit: 'м³', currentTariff: 450, perPerson: false, tariffMode: 'flat', color: '#ef4444', createdAt: nowIso },
+            { name: 'Отопление', hasMeter: false, unit: 'мес', currentTariff: 5500, perPerson: false, tariffMode: 'flat', color: '#f97316', createdAt: nowIso },
+            { name: 'Вывоз мусора', hasMeter: false, unit: 'чел.', currentTariff: 750, perPerson: true, tariffMode: 'flat', color: '#64748b', createdAt: nowIso },
+            { name: 'Газ', hasMeter: true, unit: 'м³', currentTariff: 35, perPerson: false, tariffMode: 'flat', color: '#06b6d4', createdAt: nowIso },
+            { name: 'КСК / ОСИ', hasMeter: false, unit: 'мес', currentTariff: 3500, perPerson: false, tariffMode: 'flat', color: '#8b5cf6', createdAt: nowIso },
+            { name: 'Интернет и ТВ', hasMeter: false, unit: 'мес', currentTariff: 6500, perPerson: false, tariffMode: 'flat', color: '#3b82f6', createdAt: nowIso }
           ]);
         }
 
@@ -386,7 +432,7 @@ export async function exportAllDataToJSON(): Promise<string> {
 
   const backup: BackupDataSchema = {
     app: 'LocalFirstFinance',
-    version: 8,
+    version: 9,
     exportDate: new Date().toISOString(),
     expenses,
     categories,
@@ -584,6 +630,7 @@ export async function importDataFromJSON(jsonString: string): Promise<{
     name: String(item.name || 'Объект'),
     address: item.address ? String(item.address) : undefined,
     areaSqm: typeof item.areaSqm === 'number' ? item.areaSqm : undefined,
+    residentsCount: typeof item.residentsCount === 'number' && item.residentsCount >= 1 ? item.residentsCount : 1,
     createdAt: item.createdAt ? String(item.createdAt) : undefined
   }));
 
@@ -594,6 +641,7 @@ export async function importDataFromJSON(jsonString: string): Promise<{
     hasMeter: Boolean(item.hasMeter),
     unit: String(item.unit || 'мес'),
     currentTariff: Number(item.currentTariff) || 0,
+    perPerson: Boolean(item.perPerson),
     tariffMode: item.tariffMode === 'tiered' ? 'tiered' : 'flat',
     tierConfig: item.tierConfig && typeof item.tierConfig === 'object'
       ? {
@@ -615,7 +663,9 @@ export async function importDataFromJSON(jsonString: string): Promise<{
     paymentTypeId: Number(item.paymentTypeId) || 0,
     period: String(item.period || new Date().toISOString().slice(0, 7)),
     date: String(item.date || new Date().toISOString().split('T')[0]),
+    recordType: item.recordType === 'debt' ? 'debt' : 'regular',
     hasMeter: Boolean(item.hasMeter),
+    residentsCount: typeof item.residentsCount === 'number' ? item.residentsCount : undefined,
     previousReading: typeof item.previousReading === 'number' ? item.previousReading : undefined,
     currentReading: typeof item.currentReading === 'number' ? item.currentReading : undefined,
     consumption: typeof item.consumption === 'number' ? item.consumption : undefined,

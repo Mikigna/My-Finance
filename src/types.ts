@@ -120,6 +120,10 @@ export interface UtilityTierConfig {
 export interface UtilityTierBreakdown {
   tier1Limit: number;
   tier2Limit: number;
+  perPerson?: boolean;
+  residentsCount?: number;
+  perPersonTier1Limit?: number;
+  perPersonTier2Limit?: number;
   tier1Units: number;
   tier1Rate: number;
   tier1Amount: number;
@@ -136,6 +140,7 @@ export interface UtilityProperty {
   name: string;
   address?: string;
   areaSqm?: number;
+  residentsCount?: number; // Количество проживающих (чел.)
   createdAt?: string;
 }
 
@@ -143,13 +148,16 @@ export interface UtilityPaymentType {
   id?: number;
   name: string;
   hasMeter: boolean;
-  unit: string; // 'кВт·ч', 'м³', 'Гкал', 'мес', 'м²', 'ед.'
+  unit: string; // 'кВт·ч', 'м³', 'Гкал', 'мес', 'м²', 'ед.', 'чел.'
   currentTariff: number;
+  perPerson?: boolean; // Тарификация зависит от количества людей
   tariffMode?: TariffMode;
   tierConfig?: UtilityTierConfig;
   color: string;
   createdAt?: string;
 }
+
+export type UtilityRecordType = 'regular' | 'debt';
 
 export interface UtilityRecord {
   id?: number;
@@ -157,7 +165,9 @@ export interface UtilityRecord {
   paymentTypeId: number;
   period: string; // 'YYYY-MM'
   date: string; // 'YYYY-MM-DD'
+  recordType?: UtilityRecordType; // 'regular' (обычное начисление) | 'debt' (долг за прошлые месяцы)
   hasMeter: boolean;
+  residentsCount?: number; // Кол-во людей при расчете
   previousReading?: number;
   currentReading?: number;
   consumption?: number;
