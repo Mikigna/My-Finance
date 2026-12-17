@@ -107,3 +107,65 @@ export interface FreedomSettings {
   calculationMethod?: 'PORTFOLIO_YIELD' | 'TRINITY_4PCT'; // Метод расчёта в виджете
 }
 
+export type TariffMode = 'flat' | 'tiered';
+
+export interface UtilityTierConfig {
+  tier1Limit: number; // e.g. 400
+  tier2Limit: number; // e.g. 750
+  tier1Rate: number;  // ₸ за ед. (до 400)
+  tier2Rate: number;  // ₸ за ед. (400–750)
+  tier3Rate: number;  // ₸ за ед. (более 750)
+}
+
+export interface UtilityTierBreakdown {
+  tier1Limit: number;
+  tier2Limit: number;
+  tier1Units: number;
+  tier1Rate: number;
+  tier1Amount: number;
+  tier2Units: number;
+  tier2Rate: number;
+  tier2Amount: number;
+  tier3Units: number;
+  tier3Rate: number;
+  tier3Amount: number;
+}
+
+export interface UtilityProperty {
+  id?: number;
+  name: string;
+  address?: string;
+  areaSqm?: number;
+  createdAt?: string;
+}
+
+export interface UtilityPaymentType {
+  id?: number;
+  name: string;
+  hasMeter: boolean;
+  unit: string; // 'кВт·ч', 'м³', 'Гкал', 'мес', 'м²', 'ед.'
+  currentTariff: number;
+  tariffMode?: TariffMode;
+  tierConfig?: UtilityTierConfig;
+  color: string;
+  createdAt?: string;
+}
+
+export interface UtilityRecord {
+  id?: number;
+  propertyId: number;
+  paymentTypeId: number;
+  period: string; // 'YYYY-MM'
+  date: string; // 'YYYY-MM-DD'
+  hasMeter: boolean;
+  previousReading?: number;
+  currentReading?: number;
+  consumption?: number;
+  tariff: number;
+  tariffMode?: TariffMode;
+  tierBreakdown?: UtilityTierBreakdown;
+  amount: number;
+  isPaid: boolean;
+  note?: string;
+  createdAt?: string;
+}
