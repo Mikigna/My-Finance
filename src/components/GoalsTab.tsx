@@ -29,13 +29,13 @@ import {
 } from 'recharts';
 
 const GOAL_COLORS = [
-  '#2563eb',
-  '#10b981',
-  '#8b5cf6',
-  '#f59e0b',
-  '#ef4444',
-  '#06b6d4',
-  '#ec4899'
+  '#557187',
+  '#588276',
+  '#786E8E',
+  '#AE8C58',
+  '#AD6A6A',
+  '#57828C',
+  '#9E707D'
 ];
 
 function getCurrentMonthStr(): string {
@@ -440,13 +440,13 @@ export const GoalsTab: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* 1. HEADER & ACTION */}
-      <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-white p-5 rounded-2xl shadow-sm border border-stone-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
-            <Target className="w-6 h-6 text-blue-600" />
+          <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+            <Target className="w-6 h-6 text-[#4E6A85]" />
             Финансовые цели и декомпозиция по месяцам
           </h2>
-          <p className="text-xs text-gray-500 mt-0.5">
+          <p className="text-xs text-slate-500 mt-0.5">
             Задайте бюджет и срок достижения цели — приложение разобьёт план накоплений по месяцам и отследит прогресс
           </p>
         </div>
@@ -454,7 +454,7 @@ export const GoalsTab: React.FC = () => {
         <button
           type="button"
           onClick={openCreateModal}
-          className="px-4 py-2.5 min-h-[44px] bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white text-xs sm:text-sm font-bold rounded-xl shadow-sm transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+          className="px-4 py-2.5 min-h-[44px] bg-[#4A627A] hover:bg-[#3D5268] active:scale-[0.98] text-white text-xs sm:text-sm font-semibold rounded-xl shadow-xs transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
         >
           <Plus className="w-4 h-4" />
           <span>Новая цель</span>
@@ -463,32 +463,32 @@ export const GoalsTab: React.FC = () => {
 
       {/* 2. OVERVIEW KPI STRIP */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 tabular-nums">
-        <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 space-y-1">
-          <span className="text-xs font-medium text-gray-500">Общий бюджет целей</span>
-          <p className="text-xl font-bold text-gray-900">{kpiStats.totalTarget.toLocaleString('ru-RU')} ₸</p>
-          <div className="text-xs text-gray-400">
+        <div className="bg-white p-4 rounded-2xl shadow-sm border border-stone-200/80 space-y-1">
+          <span className="text-xs font-medium text-slate-500">Общий бюджет целей</span>
+          <p className="text-xl font-bold text-slate-900">{kpiStats.totalTarget.toLocaleString('ru-RU')} ₸</p>
+          <div className="text-xs text-slate-400">
             Активных целей: {kpiStats.totalCount - kpiStats.completedCount} · Достигнуто: {kpiStats.completedCount}
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 space-y-1">
-          <span className="text-xs font-medium text-gray-500">Накоплено по целям</span>
-          <p className="text-xl font-bold text-emerald-600">{kpiStats.totalSaved.toLocaleString('ru-RU')} ₸</p>
-          <div className="text-xs text-gray-500">
-            Прогресс: <strong className="text-gray-900">{kpiStats.overallProgress.toFixed(1)}%</strong>
+        <div className="bg-white p-4 rounded-2xl shadow-sm border border-stone-200/80 space-y-1">
+          <span className="text-xs font-medium text-slate-500">Накоплено по целям</span>
+          <p className="text-xl font-bold text-[#3D6B5E]">{kpiStats.totalSaved.toLocaleString('ru-RU')} ₸</p>
+          <div className="text-xs text-slate-500">
+            Прогресс: <strong className="text-slate-900">{kpiStats.overallProgress.toFixed(1)}%</strong>
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 space-y-1">
-          <span className="text-xs font-medium text-gray-500">Осталось накопить</span>
+        <div className="bg-white p-4 rounded-2xl shadow-sm border border-stone-200/80 space-y-1">
+          <span className="text-xs font-medium text-slate-500">Осталось накопить</span>
           <p className="text-xl font-bold text-slate-900">{kpiStats.totalRemaining.toLocaleString('ru-RU')} ₸</p>
-          <div className="text-xs text-gray-400">До выполнения всех планов</div>
+          <div className="text-xs text-slate-400">До выполнения всех планов</div>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 space-y-1">
-          <span className="text-xs font-medium text-gray-500">План отчислений в месяц</span>
-          <p className="text-xl font-bold text-blue-600">{kpiStats.monthlyCommitment.toLocaleString('ru-RU')} ₸/мес</p>
-          <div className="text-xs text-gray-400">Суммарно по активным целям</div>
+        <div className="bg-white p-4 rounded-2xl shadow-sm border border-stone-200/80 space-y-1">
+          <span className="text-xs font-medium text-slate-500">План отчислений в месяц</span>
+          <p className="text-xl font-bold text-[#4E6A85]">{kpiStats.monthlyCommitment.toLocaleString('ru-RU')} ₸/мес</p>
+          <div className="text-xs text-slate-400">Суммарно по активным целям</div>
         </div>
       </div>
 
@@ -568,7 +568,7 @@ export const GoalsTab: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => openContribModal(goal, currentMonth, schedule.adaptiveMonthlyNeeded)}
-                        className="px-3.5 py-2 min-h-[40px] bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                        className="px-3.5 py-2 min-h-[40px] bg-[#4B7F71] hover:bg-[#3F6B5F] text-white text-xs font-semibold rounded-xl transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                       >
                         <PiggyBank className="w-3.5 h-3.5" />
                         <span>Пополнить</span>
@@ -579,7 +579,7 @@ export const GoalsTab: React.FC = () => {
                         onClick={() => setExpandedGoalId(isExpanded ? null : (goal.id ?? null))}
                         className="px-3 py-2 min-h-[40px] bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold rounded-xl transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                       >
-                        <Layers className="w-3.5 h-3.5 text-blue-600" />
+                        <Layers className="w-3.5 h-3.5 text-[#4E6A85]" />
                         <span>Декомпозиция</span>
                         {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                       </button>
@@ -587,7 +587,7 @@ export const GoalsTab: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => openEditModal(goal)}
-                        className="p-2 min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-colors"
+                        className="p-2 min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-500 hover:text-[#4E6A85] hover:bg-slate-100 rounded-xl transition-colors"
                         title="Редактировать цель"
                       >
                         <Pencil className="w-4 h-4" />
@@ -596,7 +596,7 @@ export const GoalsTab: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setDeleteGoalTarget(goal)}
-                        className="p-2 min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors"
+                        className="p-2 min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-500 hover:text-[#944B4B] hover:bg-[#F8EFEF] rounded-xl transition-colors"
                         title="Удалить цель"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -620,7 +620,7 @@ export const GoalsTab: React.FC = () => {
                         className="h-full rounded-full transition-all duration-500"
                         style={{
                           width: `${progressPct}%`,
-                          backgroundColor: isDone ? '#10b981' : accentColor
+                          backgroundColor: isDone ? '#588276' : accentColor
                         }}
                       />
                     </div>
@@ -633,7 +633,7 @@ export const GoalsTab: React.FC = () => {
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div>
                         <h4 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                          <Calendar className="w-4 h-4 text-blue-600" />
+                          <Calendar className="w-4 h-4 text-[#4E6A85]" />
                           Декомпозиция цели по месяцам
                         </h4>
                         <p className="text-xs text-slate-500">
@@ -651,9 +651,9 @@ export const GoalsTab: React.FC = () => {
                         <div className="h-60 w-full">
                           <ResponsiveContainer width="100%" height="100%">
                             <ComposedChart data={schedule.rows}>
-                              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                              <XAxis dataKey="monthLabel" tick={{ fontSize: 11 }} />
-                              <YAxis tick={{ fontSize: 11 }} tickFormatter={(val) => `${Math.round(val / 1000)}k`} />
+                              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eef0f3" />
+                              <XAxis dataKey="monthLabel" tick={{ fontSize: 11, fill: '#64748b' }} />
+                              <YAxis tick={{ fontSize: 11, fill: '#64748b' }} tickFormatter={(val) => `${Math.round(val / 1000)}k`} />
                               <Tooltip
                                 formatter={(val: any, name: string) => [`${Number(val || 0).toLocaleString('ru-RU')} ₸`, name]}
                               />
@@ -667,14 +667,14 @@ export const GoalsTab: React.FC = () => {
                               <Bar
                                 dataKey="actualContribution"
                                 name="Факт внесено в месяц"
-                                fill="#10b981"
+                                fill="#588276"
                                 radius={[4, 4, 0, 0]}
                               />
                               <Line
                                 type="monotone"
                                 dataKey="plannedCumulative"
                                 name="Плановый итог"
-                                stroke="#3b82f6"
+                                stroke="#557187"
                                 strokeWidth={2}
                                 dot={false}
                               />
@@ -682,7 +682,7 @@ export const GoalsTab: React.FC = () => {
                                 type="monotone"
                                 dataKey="actualCumulative"
                                 name="Фактический итог"
-                                stroke="#0f172a"
+                                stroke="#334155"
                                 strokeWidth={2.5}
                                 dot={{ r: 3 }}
                               />

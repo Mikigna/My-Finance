@@ -465,8 +465,8 @@ export const BudgetTab: React.FC = () => {
       runningStart: 0,
       runningEnd: grandTotalBudget,
       kind: 'start',
-      fill: '#2563eb',
-      labelColor: '#1d4ed8',
+      fill: '#557187',
+      labelColor: '#40586B',
       meaning: budgetType === 'expense' ? 'Стартовый лимит' : 'Целевой план'
     });
 
@@ -479,8 +479,8 @@ export const BudgetTab: React.FC = () => {
 
       const isInc = f.delta > 0;
       const isFavorable = budgetType === 'expense' ? !isInc : isInc;
-      const fill = isFavorable ? '#10b981' : '#ef4444';
-      const labelColor = isFavorable ? '#047857' : '#dc2626';
+      const fill = isFavorable ? '#588276' : '#AD6A6A';
+      const labelColor = isFavorable ? '#3D6B5E' : '#944B4B';
       const meaning = budgetType === 'expense'
         ? (isInc ? 'Перерасход сверх плана' : 'Экономия к плану')
         : (isInc ? 'Перевыполнение плана' : 'Недобор к плану');
@@ -513,8 +513,8 @@ export const BudgetTab: React.FC = () => {
       runningStart: 0,
       runningEnd: grandTotalFact,
       kind: 'end',
-      fill: '#0f172a',
-      labelColor: '#0f172a',
+      fill: '#334155',
+      labelColor: '#1E293B',
       meaning: budgetType === 'expense' ? 'Фактический расход' : 'Фактический доход'
     });
 
@@ -709,23 +709,23 @@ export const BudgetTab: React.FC = () => {
       <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
-              <PiggyBank className="w-6 h-6 text-blue-600" />
+            <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+              <PiggyBank className="w-6 h-6 text-[#4E6A85]" />
               Бюджетирование и План-Факт
             </h2>
-            <p className="text-xs text-gray-500 mt-0.5">
+            <p className="text-xs text-slate-500 mt-0.5">
               Управление лимитами, каскадный анализ отклонений и перераспределение средств
             </p>
           </div>
 
           {/* Period Mode Toggle & Navigation */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="bg-gray-100 p-1 rounded-xl flex text-xs font-semibold">
+            <div className="bg-slate-100 p-1 rounded-xl flex text-xs font-semibold">
               <button
                 type="button"
                 onClick={() => setPeriodType('month')}
                 className={`px-3 py-1.5 rounded-lg transition-all ${
-                  periodType === 'month' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-600'
+                  periodType === 'month' ? 'bg-white text-[#3F576D] shadow-xs' : 'text-slate-600'
                 }`}
               >
                 Помесячно
@@ -734,7 +734,7 @@ export const BudgetTab: React.FC = () => {
                 type="button"
                 onClick={() => setPeriodType('custom')}
                 className={`px-3 py-1.5 rounded-lg transition-all ${
-                  periodType === 'custom' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-600'
+                  periodType === 'custom' ? 'bg-white text-[#3F576D] shadow-xs' : 'text-slate-600'
                 }`}
               >
                 Любой период
@@ -742,22 +742,22 @@ export const BudgetTab: React.FC = () => {
             </div>
 
             {periodType === 'month' ? (
-              <div className="flex items-center bg-gray-50 border border-gray-200 rounded-xl px-2 py-1 gap-1">
+              <div className="flex items-center bg-slate-50 border border-slate-200 rounded-xl px-2 py-1 gap-1">
                 <button
                   onClick={handlePrevMonth}
-                  className="p-1 text-gray-600 hover:text-blue-600 hover:bg-white rounded-lg transition-colors"
+                  className="p-1 text-slate-600 hover:text-[#3F576D] hover:bg-white rounded-lg transition-colors"
                   title="Предыдущий месяц"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
 
-                <span className="text-xs font-bold text-gray-800 capitalize px-2 min-w-[130px] text-center">
+                <span className="text-xs font-bold text-slate-800 capitalize px-2 min-w-[130px] text-center">
                   {monthFormattedTitle}
                 </span>
 
                 <button
                   onClick={handleNextMonth}
-                  className="p-1 text-gray-600 hover:text-blue-600 hover:bg-white rounded-lg transition-colors"
+                  className="p-1 text-slate-600 hover:text-[#3F576D] hover:bg-white rounded-lg transition-colors"
                   title="Следующий месяц"
                 >
                   <ChevronRight className="w-4 h-4" />
@@ -769,14 +769,14 @@ export const BudgetTab: React.FC = () => {
                   type="date"
                   value={customStartDate}
                   onChange={e => setCustomStartDate(e.target.value)}
-                  className="px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs"
+                  className="px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs"
                 />
-                <span className="text-gray-400">—</span>
+                <span className="text-slate-400">—</span>
                 <input
                   type="date"
                   value={customEndDate}
                   onChange={e => setCustomEndDate(e.target.value)}
-                  className="px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs"
+                  className="px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs"
                 />
               </div>
             )}
@@ -784,15 +784,15 @@ export const BudgetTab: React.FC = () => {
         </div>
 
         {/* Action Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-gray-100">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
           {/* Type Selector (Expenses vs Incomes) */}
           <div className="flex bg-slate-100 p-1 rounded-xl">
             <button
               onClick={() => setBudgetType('expense')}
               className={`px-4 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 ${
                 budgetType === 'expense'
-                  ? 'bg-white text-rose-600 shadow-sm'
-                  : 'text-gray-600 hover:text-gray-900'
+                  ? 'bg-white text-[#944B4B] shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <TrendingDown className="w-3.5 h-3.5" />
@@ -802,8 +802,8 @@ export const BudgetTab: React.FC = () => {
               onClick={() => setBudgetType('income')}
               className={`px-4 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 ${
                 budgetType === 'income'
-                  ? 'bg-white text-emerald-600 shadow-sm'
-                  : 'text-gray-600 hover:text-gray-900'
+                  ? 'bg-white text-[#3D6B5E] shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <TrendingUp className="w-3.5 h-3.5" />
@@ -823,20 +823,20 @@ export const BudgetTab: React.FC = () => {
                 setReallocError(null);
                 setIsReallocateModalOpen(true);
               }}
-              className="px-3 py-1.5 text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 rounded-xl transition-all flex items-center gap-1.5 active:scale-95 whitespace-nowrap shrink-0"
+              className="px-3 py-1.5 text-xs font-semibold bg-[#EEF2F5] text-[#3F576D] hover:bg-[#E1E8EE] border border-[#D5DFE8] rounded-xl transition-all flex items-center gap-1.5 active:scale-95 whitespace-nowrap shrink-0"
               title="Перераспределить лимит между категориями"
             >
-              <ArrowRightLeft className="w-3.5 h-3.5 text-indigo-600" />
+              <ArrowRightLeft className="w-3.5 h-3.5 text-[#4E6A85]" />
               <span>Перераспределить</span>
             </button>
 
             {periodType === 'month' && (
               <button
                 onClick={handleCopyFromPreviousMonth}
-                className="px-3 py-1.5 text-xs font-semibold bg-gray-50 text-gray-700 hover:bg-gray-100 border border-gray-200 rounded-xl transition-all flex items-center gap-1.5 active:scale-95 whitespace-nowrap shrink-0"
+                className="px-3 py-1.5 text-xs font-semibold bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200 rounded-xl transition-all flex items-center gap-1.5 active:scale-95 whitespace-nowrap shrink-0"
                 title="Скопировать базовый план из прошлого месяца"
               >
-                <Copy className="w-3.5 h-3.5 text-gray-500" />
+                <Copy className="w-3.5 h-3.5 text-slate-500" />
                 <span className="hidden sm:inline">Копировать из пред. месяца</span>
               </button>
             )}
@@ -844,10 +844,10 @@ export const BudgetTab: React.FC = () => {
             {periodType === 'month' && (budgetType === 'income' ? historicalAverages.incMonthsCount : historicalAverages.expMonthsCount) > 0 && (
               <button
                 onClick={handleRecalculateByAverage}
-                className="px-3 py-1.5 text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 rounded-xl transition-all flex items-center gap-1.5 active:scale-95 whitespace-nowrap shrink-0"
+                className="px-3 py-1.5 text-xs font-semibold bg-[#EEF5F2] text-[#3D6B5E] hover:bg-[#E2EDE8] border border-[#CFE0DA] rounded-xl transition-all flex items-center gap-1.5 active:scale-95 whitespace-nowrap shrink-0"
                 title="Рассчитать базовый план как среднее значение за прошлые периоды"
               >
-                <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+                <Sparkles className="w-3.5 h-3.5 text-[#4B7F71]" />
                 <span>Заполнить средним</span>
               </button>
             )}
@@ -855,10 +855,10 @@ export const BudgetTab: React.FC = () => {
             {reallocations.length > 0 && (
               <button
                 onClick={() => setIsHistoryModalOpen(true)}
-                className="px-3 py-1.5 text-xs font-semibold bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 rounded-xl transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                className="px-3 py-1.5 text-xs font-semibold bg-[#F8F3EA] text-[#8C6D3B] hover:bg-[#F1E8D8] border border-[#E8DBC3] rounded-xl transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0"
                 title="История перераспределений за период"
               >
-                <History className="w-3.5 h-3.5 text-amber-600" />
+                <History className="w-3.5 h-3.5 text-[#AE8C58]" />
                 <span>История ({reallocations.length})</span>
               </button>
             )}
@@ -914,47 +914,47 @@ export const BudgetTab: React.FC = () => {
         </div>
 
         {/* Card 2: Фактически израсходовано/получено */}
-        <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 space-y-1">
-          <span className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">
+        <div className="bg-white p-4 rounded-2xl shadow-sm border border-stone-200/80 space-y-1">
+          <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
             {budgetType === 'expense' ? 'Фактический расход' : 'Фактический доход'}
           </span>
-          <p className={`text-xl font-bold ${budgetType === 'expense' ? 'text-rose-600' : 'text-emerald-600'}`}>
+          <p className={`text-xl font-bold ${budgetType === 'expense' ? 'text-[#944B4B]' : 'text-[#3D6B5E]'}`}>
             {grandTotalFact.toLocaleString('ru-RU')} ₸
           </p>
-          <div className="text-[11px] text-gray-500 pt-0.5 flex items-center justify-between">
+          <div className="text-[11px] text-slate-500 pt-0.5 flex items-center justify-between">
             <span>Исполнение плана:</span>
-            <span className="font-bold text-gray-900">{grandTotalPercent.toFixed(1)}%</span>
+            <span className="font-bold text-slate-900">{grandTotalPercent.toFixed(1)}%</span>
           </div>
         </div>
 
         {/* Card 3: Отклонение (Факт - План) */}
-        <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 space-y-1">
-          <span className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">
+        <div className="bg-white p-4 rounded-2xl shadow-sm border border-stone-200/80 space-y-1">
+          <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
             Отклонение (Факт − План)
           </span>
           <p className={`text-xl font-bold ${
-            grandTotalFavorable ? 'text-emerald-600' : 'text-rose-600'
+            grandTotalFavorable ? 'text-[#3D6B5E]' : 'text-[#944B4B]'
           }`}>
             {grandTotalDeviation > 0 ? `+${grandTotalDeviation.toLocaleString('ru-RU')}` : `${grandTotalDeviation.toLocaleString('ru-RU')}`} ₸
           </p>
           <div className="text-[11px] pt-0.5">
             {budgetType === 'expense' ? (
               grandTotalFavorable ? (
-                <span className="text-emerald-600 font-medium flex items-center gap-1">
+                <span className="text-[#3D6B5E] font-medium flex items-center gap-1">
                   <CheckCircle2 className="w-3 h-3" /> Экономия / в рамках плана
                 </span>
               ) : (
-                <span className="text-rose-600 font-medium flex items-center gap-1">
+                <span className="text-[#944B4B] font-medium flex items-center gap-1">
                   <AlertTriangle className="w-3 h-3" /> Перерасход сверх плана
                 </span>
               )
             ) : (
               grandTotalFavorable ? (
-                <span className="text-emerald-600 font-medium flex items-center gap-1">
+                <span className="text-[#3D6B5E] font-medium flex items-center gap-1">
                   <CheckCircle2 className="w-3 h-3" /> План доходов выполнен
                 </span>
               ) : (
-                <span className="text-amber-600 font-medium flex items-center gap-1">
+                <span className="text-[#8C6D3B] font-medium flex items-center gap-1">
                   <AlertCircle className="w-3 h-3" /> Ниже целевого плана
                 </span>
               )
@@ -963,29 +963,29 @@ export const BudgetTab: React.FC = () => {
         </div>
 
         {/* Card 4: Индикатор Светофор */}
-        <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex flex-col justify-between">
-          <span className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">
-            Статус бюджета (Светофор)
+        <div className="bg-white p-4 rounded-2xl shadow-sm border border-stone-200/80 flex flex-col justify-between">
+          <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+            Статус бюджета
           </span>
           <div className="flex items-center gap-3 my-1">
-            <div className="flex gap-1.5 bg-gray-100 p-1.5 rounded-full">
+            <div className="flex gap-1.5 bg-slate-100 p-1.5 rounded-full">
               <span className={`w-3.5 h-3.5 rounded-full transition-all ${
-                grandTotalPercent <= 80 ? 'bg-emerald-500 shadow-md ring-2 ring-emerald-200' : 'bg-gray-300 opacity-40'
+                grandTotalPercent <= 80 ? 'bg-[#588276] ring-2 ring-[#CFE0DA]' : 'bg-slate-300 opacity-40'
               }`} />
               <span className={`w-3.5 h-3.5 rounded-full transition-all ${
-                grandTotalPercent > 80 && grandTotalPercent <= 100 ? 'bg-amber-500 shadow-md ring-2 ring-amber-200' : 'bg-gray-300 opacity-40'
+                grandTotalPercent > 80 && grandTotalPercent <= 100 ? 'bg-[#AE8C58] ring-2 ring-[#E8DBC3]' : 'bg-slate-300 opacity-40'
               }`} />
               <span className={`w-3.5 h-3.5 rounded-full transition-all ${
-                grandTotalPercent > 100 ? 'bg-rose-500 shadow-md ring-2 ring-rose-200' : 'bg-gray-300 opacity-40'
+                grandTotalPercent > 100 ? 'bg-[#AD6A6A] ring-2 ring-[#E7D1D1]' : 'bg-slate-300 opacity-40'
               }`} />
             </div>
             <div>
-              <p className="text-xs font-bold text-gray-900">
-                {grandTotalPercent <= 80 && '🟢 В пределах нормы'}
-                {grandTotalPercent > 80 && grandTotalPercent <= 100 && '🟡 Внимание, близко к лимиту'}
-                {grandTotalPercent > 100 && '🔴 Превышение лимита'}
+              <p className="text-xs font-bold text-slate-900">
+                {grandTotalPercent <= 80 && 'В пределах нормы'}
+                {grandTotalPercent > 80 && grandTotalPercent <= 100 && 'Близко к лимиту'}
+                {grandTotalPercent > 100 && 'Превышение лимита'}
               </p>
-              <p className="text-[10px] text-gray-400">
+              <p className="text-[10px] text-slate-400">
                 {daysInPeriod} дней в периоде
               </p>
             </div>
@@ -994,14 +994,14 @@ export const BudgetTab: React.FC = () => {
       </div>
 
       {/* 3. WATERFALL CHART (КАСКАДНЫЙ ГРАФИК): ПЛАН -> ФАКТОРЫ -> ФАКТ */}
-      <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 space-y-4">
+      <div className="bg-white p-5 rounded-2xl shadow-sm border border-stone-200/80 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
-              <BarChart3 className="w-5 h-5 text-blue-600" />
+            <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+              <BarChart3 className="w-5 h-5 text-[#4E6A85]" />
               Каскадный график (Waterfall): отклонения плана и факта
             </h3>
-            <p className="text-xs text-gray-500 mt-0.5">
+            <p className="text-xs text-slate-500 mt-0.5">
               Пошаговый переход от планового бюджета к фактическому итогу за счёт категорий с отклонениями
             </p>
           </div>
@@ -1013,7 +1013,7 @@ export const BudgetTab: React.FC = () => {
             <span aria-hidden="true">·</span>
             <span>
               Отклонение:{' '}
-              <strong className={grandTotalFavorable ? 'text-emerald-700' : 'text-rose-700'}>
+              <strong className={grandTotalFavorable ? 'text-[#3D6B5E]' : 'text-[#944B4B]'}>
                 {grandTotalDeviation > 0
                   ? `+${grandTotalDeviation.toLocaleString('ru-RU')}`
                   : grandTotalDeviation.toLocaleString('ru-RU')} ₸
@@ -1183,18 +1183,18 @@ export const BudgetTab: React.FC = () => {
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 pt-2 border-t border-slate-100">
               <div className="flex flex-wrap items-center gap-4">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-xs bg-blue-600 inline-block" /> План
+                  <span className="w-2.5 h-2.5 rounded-xs bg-[#557187] inline-block" /> План
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-xs bg-rose-500 inline-block" />{' '}
+                  <span className="w-2.5 h-2.5 rounded-xs bg-[#AD6A6A] inline-block" />{' '}
                   {budgetType === 'expense' ? 'Перерасход (+)' : 'Недобор (-)'}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block" />{' '}
+                  <span className="w-2.5 h-2.5 rounded-xs bg-[#588276] inline-block" />{' '}
                   {budgetType === 'expense' ? 'Экономия (-)' : 'Сверх плана (+)'}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-xs bg-slate-900 inline-block" /> Факт
+                  <span className="w-2.5 h-2.5 rounded-xs bg-[#334155] inline-block" /> Факт
                 </span>
               </div>
               <span className="text-[11px] text-slate-400">
@@ -1206,19 +1206,19 @@ export const BudgetTab: React.FC = () => {
       </div>
 
       {/* 4. PLAN-FACT TABLE (ОТКЛОНЕНИЕ, БЕЗ СВЕТОФОРА, ПО УБЫВАНИЮ, В ШИРИНУ ЭКРАНА) */}
-      <div className="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-gray-100 space-y-4">
+      <div className="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-stone-200/80 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
-              <Calendar className="w-5 h-5 text-blue-600" />
+            <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+              <Calendar className="w-5 h-5 text-[#4E6A85]" />
               Таблица План-Факт по категориям
             </h3>
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-slate-500">
               Сортировка по убыванию · План, Факт и Отклонение
             </p>
           </div>
 
-          <div className="text-xs text-gray-400 tabular-nums">
+          <div className="text-xs text-slate-400 tabular-nums">
             Категорий: {categoryBudgetStats.length}
           </div>
         </div>
@@ -1227,7 +1227,7 @@ export const BudgetTab: React.FC = () => {
         <div className="w-full overflow-hidden">
           <table className="w-full table-fixed text-left text-xs sm:text-sm border-collapse tabular-nums">
             <thead>
-              <tr className="border-b-2 border-gray-200 text-gray-700 font-bold text-[11px] sm:text-xs bg-gray-50/80">
+              <tr className="border-b-2 border-slate-200 text-slate-700 font-bold text-[11px] sm:text-xs bg-slate-50/80">
                 <th className="py-3 px-1.5 sm:px-3 w-[31%]">Категория</th>
                 <th className="py-3 px-1.5 sm:px-3 text-right w-[20%]">План</th>
                 <th className="py-3 px-1.5 sm:px-3 text-right w-[20%]">Факт</th>
@@ -1235,7 +1235,7 @@ export const BudgetTab: React.FC = () => {
                 <th className="py-3 px-1 sm:px-2 text-right w-[10%]"></th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="divide-y divide-slate-100">
               {categoryBudgetStats.map(item => (
                 <tr key={item.category} className="hover:bg-slate-50/80 transition-colors">
                   {/* Category */}
@@ -1245,24 +1245,24 @@ export const BudgetTab: React.FC = () => {
                         className="w-2.5 h-2.5 rounded-full shrink-0"
                         style={{ backgroundColor: item.color }}
                       />
-                      <span className="font-semibold text-gray-900 text-xs sm:text-sm truncate" title={item.category}>
+                      <span className="font-semibold text-slate-900 text-xs sm:text-sm truncate" title={item.category}>
                         {item.category}
                       </span>
                     </div>
                   </td>
 
                   {/* Plan */}
-                  <td className="py-3 px-1.5 sm:px-3 text-right font-semibold text-gray-800 whitespace-nowrap">
+                  <td className="py-3 px-1.5 sm:px-3 text-right font-semibold text-slate-800 whitespace-nowrap">
                     {item.totalBudget > 0 ? (
                       <span>{item.totalBudget.toLocaleString('ru-RU')} ₸</span>
                     ) : (
-                      <span className="text-gray-400 font-normal">—</span>
+                      <span className="text-slate-400 font-normal">—</span>
                     )}
                   </td>
 
                   {/* Fact */}
                   <td className={`py-3 px-1.5 sm:px-3 text-right font-bold whitespace-nowrap ${
-                    budgetType === 'expense' ? 'text-rose-600' : 'text-emerald-600'
+                    budgetType === 'expense' ? 'text-[#944B4B]' : 'text-[#3D6B5E]'
                   }`}>
                     {item.fact.toLocaleString('ru-RU')} ₸
                   </td>
@@ -1272,8 +1272,8 @@ export const BudgetTab: React.FC = () => {
                     item.deviation === 0
                       ? 'text-slate-500'
                       : item.isFavorable
-                      ? 'text-emerald-700'
-                      : 'text-rose-700'
+                      ? 'text-[#3D6B5E]'
+                      : 'text-[#944B4B]'
                   }`}>
                     {item.deviation > 0
                       ? `+${item.deviation.toLocaleString('ru-RU')}`
@@ -1287,7 +1287,7 @@ export const BudgetTab: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => openEditModal(item.category, item.planned)}
-                        className="p-1.5 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                        className="p-1.5 text-slate-500 hover:text-[#4E6A85] hover:bg-slate-100 rounded-lg transition-colors"
                         title="Настроить план"
                       >
                         <Edit2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />

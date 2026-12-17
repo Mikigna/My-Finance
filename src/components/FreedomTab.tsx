@@ -248,55 +248,55 @@ export function FreedomTab() {
       return {
         title: 'Финансовая Свобода',
         subtitle: 'Пассивный доход на 100% покрывает все ваши расходы!',
-        color: 'from-emerald-500 to-teal-600',
-        textColor: 'text-emerald-700',
-        bgColor: 'bg-emerald-50',
-        borderColor: 'border-emerald-200',
-        badgeColor: 'bg-emerald-600 text-white',
+        color: 'from-[#4B7F71] to-[#3F6B5F]',
+        textColor: 'text-[#3D6B5E]',
+        bgColor: 'bg-[#EEF5F2]',
+        borderColor: 'border-[#CFE0DA]',
+        badgeColor: 'bg-[#4B7F71] text-white',
         icon: Sparkles
       };
     } else if (c >= 80) {
       return {
         title: 'Финансовая Независимость',
         subtitle: 'Покрыто 80%+ расходов. Финишная прямая к полной свободе.',
-        color: 'from-blue-600 to-indigo-600',
-        textColor: 'text-blue-700',
-        bgColor: 'bg-blue-50',
-        borderColor: 'border-blue-200',
-        badgeColor: 'bg-blue-600 text-white',
+        color: 'from-[#4E6A85] to-[#3F576D]',
+        textColor: 'text-[#3F576D]',
+        bgColor: 'bg-[#EEF2F5]',
+        borderColor: 'border-[#D5DFE8]',
+        badgeColor: 'bg-[#4E6A85] text-white',
         icon: ShieldCheck
       };
     } else if (c >= 50) {
       return {
         title: 'Финансовая Безопасность',
         subtitle: 'Покрыта половина расходов. Отличный фундамент устойчивости.',
-        color: 'from-indigo-500 to-purple-600',
-        textColor: 'text-indigo-700',
-        bgColor: 'bg-indigo-50',
-        borderColor: 'border-indigo-200',
-        badgeColor: 'bg-indigo-600 text-white',
+        color: 'from-[#636B88] to-[#525A74]',
+        textColor: 'text-[#525A74]',
+        bgColor: 'bg-[#F0F1F5]',
+        borderColor: 'border-[#D8DCE6]',
+        badgeColor: 'bg-[#636B88] text-white',
         icon: TrendingUp
       };
     } else if (c >= 25) {
       return {
         title: 'Финансовая Стабильность',
         subtitle: 'Четверть расходов закрывается активами. Хороший старт.',
-        color: 'from-amber-500 to-orange-600',
-        textColor: 'text-amber-800',
-        bgColor: 'bg-amber-50',
-        borderColor: 'border-amber-200',
-        badgeColor: 'bg-amber-600 text-white',
+        color: 'from-[#AE8C58] to-[#8C6D3B]',
+        textColor: 'text-[#8C6D3B]',
+        bgColor: 'bg-[#F8F3EA]',
+        borderColor: 'border-[#E8DBC3]',
+        badgeColor: 'bg-[#9A7A49] text-white',
         icon: Coins
       };
     } else {
       return {
         title: 'Формирование Капитала',
         subtitle: 'Начальный этап: инвестируйте излишки для запуска денежного потока.',
-        color: 'from-slate-600 to-slate-800',
+        color: 'from-slate-600 to-slate-700',
         textColor: 'text-slate-700',
         bgColor: 'bg-slate-50',
         borderColor: 'border-slate-200',
-        badgeColor: 'bg-slate-700 text-white',
+        badgeColor: 'bg-slate-600 text-white',
         icon: Layers
       };
     }
@@ -388,19 +388,16 @@ export function FreedomTab() {
       )}
 
       {/* HERO CARD: Header & Level */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-blue-950 text-white shadow-xl border border-white/10 p-5 sm:p-7">
-        <div className="absolute top-0 right-0 -mt-8 -mr-8 w-56 h-56 bg-blue-500/20 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 -mb-8 -ml-8 w-56 h-56 bg-emerald-500/20 rounded-full blur-3xl pointer-events-none" />
-
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#2C3643] via-[#344150] to-[#3D4D5E] text-white shadow-md border border-slate-700/40 p-5 sm:p-7">
         <div className="relative z-10 space-y-5">
           {/* Top Line: Badge & Quick Settings Buttons */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <span className={`inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-bold tracking-wide shadow-sm ${freedomLevel.badgeColor}`}>
+              <span className={`inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-bold tracking-wide shadow-xs ${freedomLevel.badgeColor}`}>
                 <LevelIcon className="w-3.5 h-3.5" />
                 {freedomLevel.title}
               </span>
-              <span className="text-xs text-blue-200/80 hidden sm:inline">
+              <span className="text-xs text-slate-300 hidden sm:inline">
                 Покрытие расходов: {freedomMetrics.coverage.toFixed(1)}%
               </span>
             </div>
@@ -408,20 +405,20 @@ export function FreedomTab() {
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setIsCalcDetailsModalOpen(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-white/10 hover:bg-white/20 active:bg-white/30 rounded-xl text-xs font-medium text-white backdrop-blur-md border border-white/15 transition-all"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-white/10 hover:bg-white/15 active:bg-white/25 rounded-xl text-xs font-medium text-slate-100 border border-white/15 transition-all"
                 title="Посмотреть все формулы и подробный расчет"
               >
-                <Calculator className="w-3.5 h-3.5 text-blue-300" />
+                <Calculator className="w-3.5 h-3.5 text-slate-300" />
                 <span className="hidden sm:inline">Расчёт точки свободы</span>
                 <span className="sm:hidden">Формулы</span>
               </button>
 
               <button
                 onClick={() => setIsSettingsModalOpen(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-white/10 hover:bg-white/20 active:bg-white/30 rounded-xl text-xs font-medium text-white backdrop-blur-md border border-white/15 transition-all"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-white/10 hover:bg-white/15 active:bg-white/25 rounded-xl text-xs font-medium text-slate-100 border border-white/15 transition-all"
                 title="Настроить инфляцию, Trinity Study, период усреднения и курсы валют"
               >
-                <SettingsIcon className="w-3.5 h-3.5 text-amber-300" />
+                <SettingsIcon className="w-3.5 h-3.5 text-[#D4B475]" />
                 <span>Настройки</span>
               </button>
             </div>
@@ -430,55 +427,55 @@ export function FreedomTab() {
           {/* Main Hero KPI Stats Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-2">
             {/* 1. Monthly Passive Income */}
-            <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 border border-white/15 shadow-xs">
-              <div className="flex items-center justify-between text-blue-200 text-xs font-medium mb-1">
+            <div className="bg-white/10 rounded-2xl p-4 border border-white/15">
+              <div className="flex items-center justify-between text-slate-200 text-xs font-medium mb-1">
                 <span>Пассивный доход в месяц</span>
-                <Sparkles className="w-4 h-4 text-emerald-400" />
+                <Sparkles className="w-4 h-4 text-[#8FAEA2]" />
               </div>
-              <div className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+              <div className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white tabular-nums">
                 {Math.round(totalPassiveIncomeKZT).toLocaleString('ru-RU')} ₸
               </div>
-              <div className="text-[11px] text-blue-200/70 mt-1 flex items-center gap-1">
-                <span>Из {sources.length} {sources.length === 1 ? 'источника' : sources.length > 4 ? 'источников' : 'источников'}</span>
+              <div className="text-[11px] text-slate-300 mt-1 flex items-center gap-1">
+                <span>Из {sources.length} {sources.length === 1 ? 'источника' : 'источников'}</span>
               </div>
             </div>
 
             {/* 2. Monthly Expenses Benchmark */}
-            <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 border border-white/15 shadow-xs">
-              <div className="flex items-center justify-between text-blue-200 text-xs font-medium mb-1">
+            <div className="bg-white/10 rounded-2xl p-4 border border-white/15">
+              <div className="flex items-center justify-between text-slate-200 text-xs font-medium mb-1">
                 <span>Среднемесячные расходы</span>
-                <span className="text-[10px] bg-white/15 px-2 py-0.5 rounded-md text-blue-100">
+                <span className="text-[10px] bg-white/10 px-2 py-0.5 rounded-md text-slate-200">
                   за {settings.expensePeriod} мес.
                 </span>
               </div>
-              <div className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+              <div className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white tabular-nums">
                 {avgExpenses.toLocaleString('ru-RU')} ₸
               </div>
-              <div className="text-[11px] text-blue-200/70 mt-1">
+              <div className="text-[11px] text-slate-300 mt-1 tabular-nums">
                 {freedomMetrics.deficit > 0 ? (
-                  <span className="text-amber-300 font-semibold">Дефицит: -{Math.round(freedomMetrics.deficit).toLocaleString('ru-RU')} ₸/мес</span>
+                  <span className="text-[#D4B475] font-semibold">Дефицит: -{Math.round(freedomMetrics.deficit).toLocaleString('ru-RU')} ₸/мес</span>
                 ) : (
-                  <span className="text-emerald-300 font-semibold">Профицит: +{Math.round(totalPassiveIncomeKZT - avgExpenses).toLocaleString('ru-RU')} ₸/мес</span>
+                  <span className="text-[#8FAEA2] font-semibold">Профицит: +{Math.round(totalPassiveIncomeKZT - avgExpenses).toLocaleString('ru-RU')} ₸/мес</span>
                 )}
               </div>
             </div>
 
             {/* 3. Required Capital (WITHOUT INFLATION) */}
-            <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 border border-white/15 shadow-xs sm:col-span-2 lg:col-span-1">
-              <div className="flex items-center justify-between text-blue-200 text-xs font-medium mb-1">
+            <div className="bg-white/10 rounded-2xl p-4 border border-white/15 sm:col-span-2 lg:col-span-1">
+              <div className="flex items-center justify-between text-slate-200 text-xs font-medium mb-1">
                 <span className="flex items-center gap-1.5">
                   <span>Необходимый капитал</span>
                 </span>
-                <span className="text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-2 py-0.5 rounded-md font-bold">
+                <span className="text-[10px] bg-white/10 text-[#9EC1B3] border border-white/15 px-2 py-0.5 rounded-md font-semibold">
                   без инфляции
                 </span>
               </div>
-              <div className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+              <div className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white tabular-nums">
                 {Math.round(freedomMetrics.requiredCapitalTotal).toLocaleString('ru-RU')} ₸
               </div>
-              <div className="text-[11px] text-blue-200/70 mt-1 flex items-center justify-between">
+              <div className="text-[11px] text-slate-300 mt-1 flex items-center justify-between tabular-nums">
                 <span>Накоплено: {Math.round(totalCapitalKZT).toLocaleString('ru-RU')} ₸</span>
-                <span className="font-bold text-emerald-300">
+                <span className="font-bold text-[#9EC1B3]">
                   {freedomMetrics.capitalProgress.toFixed(1)}%
                 </span>
               </div>
@@ -487,28 +484,28 @@ export function FreedomTab() {
 
           {/* Progress Bar towards Freedom */}
           <div className="space-y-2 pt-1">
-            <div className="flex justify-between items-center text-xs text-blue-100 font-medium">
+            <div className="flex justify-between items-center text-xs text-slate-200 font-medium">
               <span className="flex items-center gap-1.5">
-                <Compass className="w-3.5 h-3.5 text-blue-300" />
+                <Compass className="w-3.5 h-3.5 text-slate-300" />
                 Шкала покрытия расходов
               </span>
-              <span className="font-bold text-white text-sm">
+              <span className="font-bold text-white text-sm tabular-nums">
                 {freedomMetrics.coverage.toFixed(1)}% из 100%
               </span>
             </div>
-            <div className="w-full bg-black/30 h-3 rounded-full overflow-hidden p-0.5 border border-white/10">
+            <div className="w-full bg-black/25 h-3 rounded-full overflow-hidden p-0.5 border border-white/10">
               <div 
                 className={`h-full rounded-full transition-all duration-700 bg-gradient-to-r ${freedomLevel.color}`}
                 style={{ width: `${Math.min(freedomMetrics.coverage, 100)}%` }}
               />
             </div>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between text-[11px] text-blue-200/70 gap-1">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between text-[11px] text-slate-300 gap-1">
               <span>
                 {freedomMetrics.isTrinity 
                   ? `Расчёт по Trinity Study (${freedomMetrics.trinitySWR}% / ${freedomMetrics.trinityMultiplier}x расходов)`
                   : `Расчёт по доходности портфеля (${freedomMetrics.effectiveReturn.toFixed(1)}% годовых)`}
               </span>
-              <span className="text-blue-100 font-medium sm:text-right">
+              <span className="text-slate-100 font-medium sm:text-right">
                 {freedomLevel.subtitle}
               </span>
             </div>
@@ -517,9 +514,9 @@ export function FreedomTab() {
       </div>
 
       {/* QUICK CURRENCY RATES BAR */}
-      <div className="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-white rounded-2xl p-3.5 sm:p-4 border border-stone-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-xs font-bold text-slate-700">
-          <DollarSign className="w-4 h-4 text-blue-600" />
+          <DollarSign className="w-4 h-4 text-[#4E6A85]" />
           <span>Курсы валют к тенге (₸):</span>
         </div>
 
@@ -532,7 +529,7 @@ export function FreedomTab() {
           ))}
           <button
             onClick={() => setIsSettingsModalOpen(true)}
-            className="text-xs text-blue-600 hover:text-blue-700 font-medium hover:underline px-1 py-1"
+            className="text-xs text-[#4E6A85] hover:text-slate-900 font-medium hover:underline px-1 py-1"
           >
             Изменить
           </button>
@@ -542,11 +539,11 @@ export function FreedomTab() {
       {/* SOURCES HEADER & ACTIONS */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
         <div>
-          <h2 className="text-lg sm:text-xl font-extrabold text-gray-900 tracking-tight flex items-center gap-2">
-            <Building2 className="w-5 h-5 text-indigo-600" />
+          <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
+            <Building2 className="w-5 h-5 text-[#4E6A85]" />
             Источники пассивного дохода
           </h2>
-          <p className="text-xs text-gray-500 mt-0.5">
+          <p className="text-xs text-slate-500 mt-0.5">
             Активы, приносящие регулярный доход: аренда недвижимости, дивиденды, проценты по депозитам и облигациям
           </p>
         </div>
@@ -556,7 +553,7 @@ export function FreedomTab() {
             setEditingSource(null);
             setIsAddEditModalOpen(true);
           }}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-2xl text-sm font-bold shadow-md shadow-blue-500/20 transition-all hover:scale-[1.02] active:scale-[0.98]"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#4A627A] hover:bg-[#3D5268] active:bg-[#334558] text-white rounded-2xl text-sm font-semibold shadow-xs transition-all active:scale-[0.98]"
         >
           <Plus className="w-4 h-4" />
           <span>Добавить источник</span>

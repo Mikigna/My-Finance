@@ -80,8 +80,6 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
   const [selectedReceiptFilter, setSelectedReceiptFilter] = useState<string>('all');
   const [showAdvancedFilters, setShowAdvancedFilters] = useState<boolean>(false);
 
-  // Переключатель масштаба динамики на главной странице затрат (по дням / по месяцам)
-  const [dynamicsGranularity, setDynamicsGranularity] = useState<'days' | 'months'>('months');
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
 
@@ -244,18 +242,12 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
       else if (role === 'leak') totalLeak += amt;
 
       const dateStr = t.date || new Date().toISOString().split('T')[0];
-      const key = dynamicsGranularity === 'days' ? dateStr : dateStr.substring(0, 7);
+      const key = dateStr.substring(0, 7);
 
       if (!grouped[key]) {
-        let label = key;
-        if (dynamicsGranularity === 'days') {
-          const parts = dateStr.split('-');
-          label = `${parts[2]}.${parts[1]}`;
-        } else {
-          const [y, m] = key.split('-');
-          const d = new Date(parseInt(y, 10), parseInt(m, 10) - 1, 1);
-          label = d.toLocaleDateString('ru-RU', { month: 'short', year: '2-digit' });
-        }
+        const [y, m] = key.split('-');
+        const d = new Date(parseInt(y, 10), parseInt(m, 10) - 1, 1);
+        const label = d.toLocaleDateString('ru-RU', { month: 'short', year: '2-digit' });
         grouped[key] = { label, dateSort: key, basic: 0, growth: 0, leak: 0, total: 0 };
       }
 
@@ -302,19 +294,19 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
         totalExp
       }
     };
-  }, [transactions, dynamicsGranularity]);
+  }, [transactions]);
 
   return (
     <div className="space-y-6">
       {/* Виджет: Накопления по каждой поставленной цели (в деньгах и процентах) */}
-      <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 space-y-4">
+      <div className="bg-white p-5 rounded-2xl shadow-sm border border-stone-200/80 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h2 className="text-base sm:text-lg font-bold text-gray-900 flex items-center gap-2">
-              <Target className="w-5 h-5 text-blue-600" />
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+              <Target className="w-5 h-5 text-[#4E6A85]" />
               Накопления по целям
             </h2>
-            <p className="text-xs text-gray-500 mt-0.5">
+            <p className="text-xs text-slate-500 mt-0.5">
               Прогресс в деньгах и процентах по каждой поставленной цели
             </p>
           </div>
@@ -322,7 +314,7 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
             <button
               type="button"
               onClick={onOpenGoals}
-              className="text-xs font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 self-start sm:self-auto whitespace-nowrap shrink-0"
+              className="text-xs font-semibold text-[#4E6A85] hover:text-slate-900 inline-flex items-center gap-1 self-start sm:self-auto whitespace-nowrap shrink-0"
             >
               <span>{goals.length > 0 ? 'Открыть цели' : 'Добавить цель'}</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -331,15 +323,15 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
         </div>
 
         {goals.length === 0 ? (
-          <div className="py-5 px-4 text-center border border-dashed border-gray-200 rounded-xl space-y-2">
-            <p className="text-xs text-gray-500">
+          <div className="py-5 px-4 text-center border border-dashed border-slate-200 rounded-xl space-y-2">
+            <p className="text-xs text-slate-500">
               Финансовые цели ещё не поставлены. Создайте цель во вкладке «Цели», чтобы видеть прогресс здесь.
             </p>
             {onOpenGoals && (
               <button
                 type="button"
                 onClick={onOpenGoals}
-                className="px-3.5 py-2 min-h-[40px] bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold rounded-xl transition-colors"
+                className="px-3.5 py-2 min-h-[40px] bg-[#EEF2F5] hover:bg-[#E1E8EE] text-[#3F576D] text-xs font-bold rounded-xl transition-colors"
               >
                 Перейти во вкладку «Цели»
               </button>
@@ -352,7 +344,7 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
               const target = goal.targetAmount || 0;
               const pct = target > 0 ? Math.min(100, (saved / target) * 100) : 100;
               const isDone = target > 0 && saved >= target;
-              const accent = isDone ? '#10b981' : (goal.color || '#2563eb');
+              const accent = isDone ? '#588276' : '#557187';
 
               return (
                 <div
@@ -365,15 +357,15 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
                         className="w-2.5 h-2.5 rounded-full shrink-0"
                         style={{ backgroundColor: accent }}
                       />
-                      <span className="font-bold text-sm text-gray-900 truncate">{goal.title}</span>
+                      <span className="font-bold text-sm text-slate-900 truncate">{goal.title}</span>
                     </div>
-                    <span className={`text-xs font-extrabold shrink-0 ${isDone ? 'text-emerald-700' : 'text-blue-700'}`}>
+                    <span className={`text-xs font-extrabold shrink-0 ${isDone ? 'text-[#3D6B5E]' : 'text-[#4E6A85]'}`}>
                       {pct.toFixed(1)}%
                     </span>
                   </div>
 
                   <div className="flex items-baseline justify-between gap-2 text-xs">
-                    <span className="font-bold text-gray-900">
+                    <span className="font-bold text-slate-900">
                       {saved.toLocaleString('ru-RU')} ₸
                     </span>
                     <span className="text-slate-500">
@@ -394,47 +386,21 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
         )}
       </div>
 
-      {/* Динамика структуры расходов: только линейный график со значениями в % и деньгах */}
-      <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 space-y-4">
+      {/* Динамика структуры расходов: по месяцам по умолчанию, линейный график со значениями в % и деньгах */}
+      <div className="bg-white p-5 rounded-2xl shadow-sm border border-stone-200/80 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <div className="p-2 bg-indigo-50 text-indigo-600 rounded-xl">
+              <div className="p-2 bg-[#EEF2F5] text-[#4E6A85] rounded-xl">
                 <BarChart3 className="w-5 h-5" />
               </div>
-              <h2 className="text-base sm:text-lg font-bold text-gray-900">
+              <h2 className="text-base sm:text-lg font-bold text-slate-900">
                 Динамика структуры расходов
               </h2>
             </div>
-            <p className="text-xs text-gray-500 mt-1">
-              Линейный график по долям (%) и суммам (₸): базовые обязательства, инвестиции в рост и утечки
+            <p className="text-xs text-slate-500 mt-1">
+              Линейный график по месяцам в долях (%) и суммах (₸): базовые обязательства, инвестиции в рост и утечки
             </p>
-          </div>
-
-          {/* Granularity switch: Дни / Месяцы */}
-          <div className="flex items-center bg-gray-100 p-1 rounded-xl text-xs font-semibold self-start sm:self-auto">
-            <button
-              type="button"
-              onClick={() => setDynamicsGranularity('days')}
-              className={`px-3 py-1.5 rounded-lg transition-all whitespace-nowrap shrink-0 ${
-                dynamicsGranularity === 'days'
-                  ? 'bg-white text-indigo-700 shadow-sm'
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
-            >
-              По дням
-            </button>
-            <button
-              type="button"
-              onClick={() => setDynamicsGranularity('months')}
-              className={`px-3 py-1.5 rounded-lg transition-all whitespace-nowrap shrink-0 ${
-                dynamicsGranularity === 'months'
-                  ? 'bg-white text-indigo-700 shadow-sm'
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
-            >
-              По месяцам
-            </button>
           </div>
         </div>
 
@@ -442,21 +408,21 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
         {dynamicsData.overallStats.totalExp > 0 && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600 tabular-nums border-b border-slate-100 pb-3">
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-blue-600 shrink-0" />
+              <span className="w-2.5 h-2.5 rounded-full bg-[#557187] shrink-0" />
               <span>Базовые:</span>
               <strong className="text-slate-900">
                 {dynamicsData.overallStats.basicShare}% · {dynamicsData.overallStats.totalBasic.toLocaleString('ru-RU')} ₸
               </strong>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 shrink-0" />
+              <span className="w-2.5 h-2.5 rounded-full bg-[#588276] shrink-0" />
               <span>Рост:</span>
               <strong className="text-slate-900">
                 {dynamicsData.overallStats.growthShare}% · {dynamicsData.overallStats.totalGrowth.toLocaleString('ru-RU')} ₸
               </strong>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-rose-600 shrink-0" />
+              <span className="w-2.5 h-2.5 rounded-full bg-[#AD6A6A] shrink-0" />
               <span>Утечки:</span>
               <strong className="text-slate-900">
                 {dynamicsData.overallStats.leakShare}% · {dynamicsData.overallStats.totalLeak.toLocaleString('ru-RU')} ₸
@@ -478,14 +444,14 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
             <div className="h-72 sm:h-80 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={dynamicsData.chartPoints} margin={{ top: 8, right: 8, left: 0, bottom: 4 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#475569' }} />
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eef0f3" />
+                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748b' }} />
                   <YAxis
                     yAxisId="share"
                     orientation="left"
                     unit="%"
                     domain={[0, 100]}
-                    tick={{ fontSize: 11, fill: '#475569' }}
+                    tick={{ fontSize: 11, fill: '#64748b' }}
                   />
                   <YAxis
                     yAxisId="amount"
@@ -499,24 +465,24 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
                       const pt = payload[0]?.payload;
                       if (!pt) return null;
                       return (
-                        <div className="bg-white border border-slate-200 rounded-xl shadow-lg p-3 text-xs space-y-1.5 tabular-nums">
+                        <div className="bg-white border border-slate-200 rounded-xl shadow-md p-3 text-xs space-y-1.5 tabular-nums">
                           <div className="font-bold text-slate-900 border-b border-slate-100 pb-1">
-                            Период: {label}
+                            Месяц: {label}
                           </div>
                           <div className="flex items-center justify-between gap-4">
-                            <span className="text-blue-700 font-semibold">Базовые обязательства</span>
+                            <span className="text-[#4E6A85] font-semibold">Базовые обязательства</span>
                             <span className="font-bold text-slate-900">
                               {pt.basicPercent}% · {pt.basic.toLocaleString('ru-RU')} ₸
                             </span>
                           </div>
                           <div className="flex items-center justify-between gap-4">
-                            <span className="text-emerald-700 font-semibold">Инвестиции в рост</span>
+                            <span className="text-[#3D6B5E] font-semibold">Инвестиции в рост</span>
                             <span className="font-bold text-slate-900">
                               {pt.growthPercent}% · {pt.growth.toLocaleString('ru-RU')} ₸
                             </span>
                           </div>
                           <div className="flex items-center justify-between gap-4">
-                            <span className="text-rose-700 font-semibold">Утечки</span>
+                            <span className="text-[#944B4B] font-semibold">Утечки</span>
                             <span className="font-bold text-slate-900">
                               {pt.leakPercent}% · {pt.leak.toLocaleString('ru-RU')} ₸
                             </span>
@@ -537,9 +503,9 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
                     type="monotone"
                     dataKey="basicPercent"
                     name="Базовые обязательства (%)"
-                    stroke="#2563eb"
+                    stroke="#557187"
                     strokeWidth={2.5}
-                    dot={{ r: 3.5, fill: '#2563eb' }}
+                    dot={{ r: 3.5, fill: '#557187' }}
                     activeDot={{ r: 5 }}
                   />
                   <Line
@@ -547,9 +513,9 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
                     type="monotone"
                     dataKey="growthPercent"
                     name="Инвестиции в рост (%)"
-                    stroke="#059669"
+                    stroke="#588276"
                     strokeWidth={2.5}
-                    dot={{ r: 3.5, fill: '#059669' }}
+                    dot={{ r: 3.5, fill: '#588276' }}
                     activeDot={{ r: 5 }}
                   />
                   <Line
@@ -557,9 +523,9 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
                     type="monotone"
                     dataKey="leakPercent"
                     name="Утечки (%)"
-                    stroke="#e11d48"
+                    stroke="#AD6A6A"
                     strokeWidth={2}
-                    dot={{ r: 3, fill: '#e11d48' }}
+                    dot={{ r: 3, fill: '#AD6A6A' }}
                     activeDot={{ r: 5 }}
                   />
                   <Line
@@ -567,10 +533,10 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
                     type="monotone"
                     dataKey="total"
                     name="Сумма расходов (₸)"
-                    stroke="#475569"
+                    stroke="#64748B"
                     strokeWidth={2}
                     strokeDasharray="5 4"
-                    dot={{ r: 3, fill: '#475569' }}
+                    dot={{ r: 3, fill: '#64748B' }}
                     activeDot={{ r: 5 }}
                   />
                 </LineChart>
@@ -578,16 +544,16 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
             </div>
           </div>
         ) : (
-          <div className="py-8 text-center text-gray-400 text-xs border border-dashed border-gray-200 rounded-xl">
+          <div className="py-8 text-center text-slate-400 text-xs border border-dashed border-slate-200 rounded-xl">
             Данные по расходам отсутствуют для построения динамики
           </div>
         )}
       </div>
 
       {/* Add Transaction Form */}
-      <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
-        <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
-          <PlusCircle className="w-5 h-5 text-blue-600" />
+      <div className="bg-white p-5 rounded-2xl shadow-sm border border-stone-200/80">
+        <h2 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
+          <PlusCircle className="w-5 h-5 text-[#4E6A85]" />
           Добавить транзакцию
         </h2>
 
@@ -600,14 +566,14 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
           )}
 
           {/* Type Switcher */}
-          <div className="flex bg-gray-100 p-1 rounded-xl">
+          <div className="flex bg-slate-100 p-1 rounded-xl">
             <button
               type="button"
               onClick={() => setType('expense')}
               className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-all ${
                 type === 'expense'
-                  ? 'bg-white text-rose-600 shadow-sm'
-                  : 'text-gray-500 hover:text-gray-900'
+                  ? 'bg-white text-[#944B4B] shadow-xs'
+                  : 'text-slate-500 hover:text-slate-900'
               }`}
             >
               Расход
@@ -617,8 +583,8 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
               onClick={() => setType('income')}
               className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-all ${
                 type === 'income'
-                  ? 'bg-white text-emerald-600 shadow-sm'
-                  : 'text-gray-500 hover:text-gray-900'
+                  ? 'bg-white text-[#3D6B5E] shadow-xs'
+                  : 'text-slate-500 hover:text-slate-900'
               }`}
             >
               Доход
@@ -628,7 +594,7 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Amount */}
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">Сумма (₸)</label>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Сумма (₸)</label>
               <input
                 type="text"
                 inputMode="decimal"
@@ -638,35 +604,35 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
                   setAmount(e.target.value);
                   if (formError) setFormError(null);
                 }}
-                className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-gray-900 font-semibold tabular-nums"
+                className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-slate-300 focus:border-slate-400 text-slate-900 font-semibold tabular-nums"
               />
             </div>
 
             {/* Date */}
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1 flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5 text-gray-400" />
+              <label className="block text-xs font-medium text-slate-700 mb-1 flex items-center gap-1">
+                <Calendar className="w-3.5 h-3.5 text-slate-400" />
                 Дата
               </label>
               <input
                 type="date"
                 value={date}
                 onChange={e => setDate(e.target.value)}
-                className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-gray-900"
+                className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-slate-300 focus:border-slate-400 text-slate-900"
                 required
               />
             </div>
 
             {/* Category */}
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1 flex items-center gap-1">
-                <Tag className="w-3.5 h-3.5 text-gray-400" />
+              <label className="block text-xs font-medium text-slate-700 mb-1 flex items-center gap-1">
+                <Tag className="w-3.5 h-3.5 text-slate-400" />
                 Категория
               </label>
               <select
                 value={category}
                 onChange={e => handleCategoryChange(e.target.value)}
-                className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-gray-900 bg-white"
+                className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-slate-300 focus:border-slate-400 text-slate-900 bg-white"
                 required
               >
                 {categories
@@ -681,14 +647,14 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
 
             {/* Payment Method */}
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1 flex items-center gap-1">
-                <CreditCard className="w-3.5 h-3.5 text-gray-400" />
+              <label className="block text-xs font-medium text-slate-700 mb-1 flex items-center gap-1">
+                <CreditCard className="w-3.5 h-3.5 text-slate-400" />
                 Способ оплаты
               </label>
               <select
                 value={method}
                 onChange={e => setMethod(e.target.value)}
-                className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-gray-900 bg-white"
+                className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-slate-300 focus:border-slate-400 text-slate-900 bg-white"
                 required
               >
                 {methods.map((m, idx) => (
@@ -702,7 +668,7 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
 
           {/* КАТЕГОРИИ РАСХОДА (Базовые обязательства / Инвестиции в рост / Утечки) */}
           {type === 'expense' ? (
-            <div className="bg-slate-50 p-4 rounded-xl border border-slate-200/70 space-y-4">
+            <div className="bg-slate-50/80 p-4 rounded-xl border border-slate-200/70 space-y-4">
               {/* 1. Три категории расхода */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
@@ -712,10 +678,10 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
                   <button
                     type="button"
                     onClick={() => setExpenseRole('basic')}
-                    className={`py-2 px-3 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-1.5 border ${
+                    className={`py-2 px-3 rounded-xl font-semibold text-xs transition-all flex items-center justify-center gap-1.5 border ${
                       expenseRole === 'basic'
-                        ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
-                        : 'bg-white text-slate-700 border-slate-200 hover:border-blue-300'
+                        ? 'bg-[#4A627A] text-white border-[#4A627A] shadow-xs'
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
                     }`}
                   >
                     <ShieldCheck className="w-4 h-4" />
@@ -725,10 +691,10 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
                   <button
                     type="button"
                     onClick={() => setExpenseRole('growth')}
-                    className={`py-2 px-3 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-1.5 border ${
+                    className={`py-2 px-3 rounded-xl font-semibold text-xs transition-all flex items-center justify-center gap-1.5 border ${
                       expenseRole === 'growth'
-                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
-                        : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300'
+                        ? 'bg-[#4B7F71] text-white border-[#4B7F71] shadow-xs'
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
                     }`}
                   >
                     <Rocket className="w-4 h-4" />
@@ -738,10 +704,10 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
                   <button
                     type="button"
                     onClick={() => setExpenseRole('leak')}
-                    className={`py-2 px-3 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-1.5 border ${
+                    className={`py-2 px-3 rounded-xl font-semibold text-xs transition-all flex items-center justify-center gap-1.5 border ${
                       expenseRole === 'leak'
-                        ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
-                        : 'bg-white text-slate-700 border-slate-200 hover:border-rose-300'
+                        ? 'bg-[#A95C5C] text-white border-[#A95C5C] shadow-xs'
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
                     }`}
                   >
                     <Flame className="w-4 h-4" />
@@ -751,9 +717,9 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
               </div>
             </div>
           ) : (
-            <div className="bg-slate-50 p-4 rounded-xl border border-slate-200/70 space-y-2">
+            <div className="bg-slate-50/80 p-4 rounded-xl border border-slate-200/70 space-y-2">
               <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-wider">
-                <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-600" />
+                <SlidersHorizontal className="w-3.5 h-3.5 text-[#4B7F71]" />
                 Регулярность дохода
               </div>
 
@@ -767,7 +733,7 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
                     onClick={() => setIncomeFrequency('regular')}
                     className={`py-1.5 px-2 rounded-md font-medium text-center transition-all flex items-center justify-center gap-1 ${
                       incomeFrequency === 'regular'
-                        ? 'bg-emerald-600 text-white shadow-xs'
+                        ? 'bg-[#4B7F71] text-white shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -778,7 +744,7 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
                     onClick={() => setIncomeFrequency('irregular')}
                     className={`py-1.5 px-2 rounded-md font-medium text-center transition-all flex items-center justify-center gap-1 ${
                       incomeFrequency === 'irregular'
-                        ? 'bg-indigo-600 text-white shadow-xs'
+                        ? 'bg-[#4A627A] text-white shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -791,8 +757,8 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
 
           {/* Note / Comment */}
           <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1 flex items-center gap-1">
-              <FileText className="w-3.5 h-3.5 text-gray-400" />
+            <label className="block text-xs font-medium text-slate-700 mb-1 flex items-center gap-1">
+              <FileText className="w-3.5 h-3.5 text-slate-400" />
               Заметка (необязательно)
             </label>
             <input
@@ -800,7 +766,7 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
               placeholder="Комментарий или описание..."
               value={note}
               onChange={e => setNote(e.target.value)}
-              className="w-full px-3.5 py-2 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm text-gray-900"
+              className="w-full px-3.5 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-slate-300 focus:border-slate-400 text-sm text-slate-900"
             />
           </div>
 
@@ -822,10 +788,10 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
 
           <button
             type="submit"
-            className={`w-full py-3 rounded-xl font-bold text-white transition-all shadow-md active:scale-[0.99] ${
+            className={`w-full py-3 rounded-xl font-bold text-white transition-all shadow-xs active:scale-[0.99] ${
               type === 'expense'
-                ? 'bg-rose-600 hover:bg-rose-700 shadow-rose-100'
-                : 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-100'
+                ? 'bg-[#A95C5C] hover:bg-[#944B4B]'
+                : 'bg-[#4B7F71] hover:bg-[#3F6B5F]'
             }`}
           >
             {type === 'expense' ? 'Сохранить расход' : 'Сохранить доход'}
@@ -943,55 +909,37 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
                   <div className="flex items-start sm:items-center gap-3">
                     <div
                       className={`w-10 h-10 rounded-xl flex-shrink-0 flex items-center justify-center text-sm font-bold ${
-                        isIncome ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
+                        isIncome ? 'bg-[#EEF5F2] text-[#3D6B5E]' : 'bg-[#F8EFEF] text-[#944B4B]'
                       }`}
                     >
                       {isIncome ? '+' : '-'}
                     </div>
                     <div>
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-semibold text-gray-900 text-sm">{item.category}</span>
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 font-medium">
-                          {item.method}
+                        <span className="font-semibold text-slate-900 text-sm">{item.category}</span>
+                        <span className="text-[11px] text-slate-500 font-medium">
+                          · {item.method}
                         </span>
 
                         {/* Категории расхода */}
                         {!isIncome ? (
-                          <>
-                            {role === 'basic' && (
-                              <span className="text-[10px] px-2 py-0.5 rounded-md font-semibold border bg-blue-50 text-blue-700 border-blue-200 flex items-center gap-1">
-                                <ShieldCheck className="w-3 h-3 text-blue-600" />
-                                Базовые обязательства
-                              </span>
-                            )}
-                            {role === 'growth' && (
-                              <span className="text-[10px] px-2 py-0.5 rounded-md font-semibold border bg-emerald-50 text-emerald-700 border-emerald-200 flex items-center gap-1">
-                                <Rocket className="w-3 h-3 text-emerald-600" />
-                                Инвестиции в рост
-                              </span>
-                            )}
-                            {role === 'leak' && (
-                              <span className="text-[10px] px-2 py-0.5 rounded-md font-semibold border bg-rose-50 text-rose-700 border-rose-200 flex items-center gap-1">
-                                <Flame className="w-3 h-3 text-rose-600" />
-                                Утечки (лишнее/спонтанное)
-                              </span>
-                            )}
-                          </>
-                        ) : (
-                          <>
-                            {/* Income frequency badge */}
-                            <span
-                              className={`text-[10px] px-2 py-0.5 rounded-md font-semibold border ${
-                                item.incomeFrequency === 'regular' || !item.incomeFrequency
-                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200/60'
-                                  : 'bg-purple-50 text-purple-700 border-purple-200/60'
-                              }`}
-                            >
-                              {item.incomeFrequency === 'regular' || !item.incomeFrequency
-                                ? 'Регулярный'
-                                : 'Нерегулярный'}
+                          <span className="text-[11px] text-slate-500 font-medium flex items-center gap-1">
+                            ·
+                            {role === 'basic' && <ShieldCheck className="w-3 h-3 text-[#557187]" />}
+                            {role === 'growth' && <Rocket className="w-3 h-3 text-[#588276]" />}
+                            {role === 'leak' && <Flame className="w-3 h-3 text-[#AD6A6A]" />}
+                            <span>
+                              {role === 'basic'
+                                ? 'Базовые обязательства'
+                                : role === 'growth'
+                                ? 'Инвестиции в рост'
+                                : 'Утечки'}
                             </span>
-                          </>
+                          </span>
+                        ) : (
+                          <span className="text-[11px] text-slate-500 font-medium">
+                            · {item.incomeFrequency === 'regular' || !item.incomeFrequency ? 'Регулярный' : 'Нерегулярный'}
+                          </span>
                         )}
 
                         {/* Receipt / Photo Badge */}
@@ -999,23 +947,23 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
                           <button
                             type="button"
                             onClick={() => setPreviewViewerTx(item)}
-                            className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200/80 transition-all shadow-2xs hover:scale-105 active:scale-95"
+                            className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md font-semibold bg-[#EEF2F5] text-[#4E6A85] hover:bg-[#E1E8EE] transition-colors"
                             title="Посмотреть прикрепленный чек"
                           >
-                            <Receipt className="w-3 h-3 text-blue-600" />
+                            <Receipt className="w-3 h-3 text-[#4E6A85]" />
                             Чек
                           </button>
                         )}
                       </div>
 
-                      <div className="text-xs text-gray-400 mt-1 flex flex-wrap items-center gap-2">
+                      <div className="text-xs text-slate-400 mt-1 flex flex-wrap items-center gap-2">
                         <span>{item.date}</span>
-                        {item.note && <span className="text-gray-500 italic">• {item.note}</span>}
+                        {item.note && <span className="text-slate-500 italic">• {item.note}</span>}
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-gray-50">
+                  <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
                     {/* Thumbnail if receipt attached */}
                     {item.receiptImage && (
                       <div
@@ -1032,8 +980,8 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
                     )}
 
                     <span
-                      className={`font-bold text-sm sm:text-base ${
-                        isIncome ? 'text-emerald-600' : 'text-rose-600'
+                      className={`font-bold text-sm sm:text-base tabular-nums ${
+                        isIncome ? 'text-[#3D6B5E]' : 'text-[#944B4B]'
                       }`}
                     >
                       {isIncome ? '+' : '-'}{item.amount.toLocaleString('ru-RU')} ₸
@@ -1042,7 +990,7 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
                       <button
                         type="button"
                         onClick={() => setEditingTransaction(item)}
-                        className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                        className="p-1.5 text-slate-400 hover:text-[#4E6A85] hover:bg-slate-100 rounded-lg transition-colors"
                         title="Редактировать операцию"
                       >
                         <Pencil className="w-4 h-4" />
@@ -1052,7 +1000,7 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
                           <button
                             type="button"
                             onClick={() => handleDelete(item.id)}
-                            className="px-2 py-1 text-[11px] font-bold bg-rose-600 text-white rounded-lg hover:bg-rose-700"
+                            className="px-2 py-1 text-[11px] font-bold bg-[#A95C5C] text-white rounded-lg hover:bg-[#944B4B]"
                           >
                             Удалить
                           </button>
@@ -1068,7 +1016,7 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
                         <button
                           type="button"
                           onClick={() => handleDelete(item.id)}
-                          className="p-1.5 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                          className="p-1.5 text-slate-400 hover:text-[#944B4B] hover:bg-[#F8EFEF] rounded-lg transition-colors"
                           title="Удалить"
                         >
                           <Trash2 className="w-4 h-4" />
