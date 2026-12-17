@@ -325,7 +325,7 @@ export function FreedomTab() {
       await loadData();
     } catch (e) {
       console.error('Ошибка сохранения источника:', e);
-      alert('Не удалось сохранить источник дохода');
+      showToast('Не удалось сохранить источник дохода');
     }
   };
 
@@ -338,7 +338,7 @@ export function FreedomTab() {
       await loadData();
     } catch (e) {
       console.error('Ошибка удаления источника:', e);
-      alert('Не удалось удалить источник');
+      showToast('Не удалось удалить источник');
     }
   };
 
@@ -826,7 +826,7 @@ export function FreedomTab() {
               await loadData();
             } catch (e) {
               console.error(e);
-              alert('Ошибка сохранения настроек');
+              showToast('Ошибка сохранения настроек');
             }
           }}
         />
@@ -1203,6 +1203,7 @@ function FreedomSettingsModal({ settings, currencies, avgExpenses, totalPassiveI
   const [rates, setRates] = useState<CurrencyRate[]>(currencies);
   const [newCurrencyCode, setNewCurrencyCode] = useState('');
   const [newCurrencyRate, setNewCurrencyRate] = useState('');
+  const [settingsError, setSettingsError] = useState('');
 
   // Live Trinity calculation inside settings
   const parsedSWR = parseFloat(trinitySWR) || 4.0;
@@ -1212,14 +1213,15 @@ function FreedomSettingsModal({ settings, currencies, avgExpenses, totalPassiveI
   const liveTrinityDeficitCapital = Math.round(liveDeficit * 12 * trinityMultiplier);
 
   const handleAddCurrency = () => {
+    setSettingsError('');
     const code = newCurrencyCode.trim().toUpperCase();
     const rate = parseFloat(newCurrencyRate);
     if (!code || isNaN(rate) || rate <= 0) {
-      alert('Введите корректный код валюты (например USDT) и курс');
+      setSettingsError('Введите корректный код валюты (например USDT) и курс.');
       return;
     }
     if (rates.some(r => r.code === code)) {
-      alert('Валюта с таким кодом уже существует');
+      setSettingsError('Валюта с таким кодом уже существует.');
       return;
     }
     setRates([...rates, { code, rate, updatedAt: new Date().toISOString() }]);
@@ -1228,6 +1230,7 @@ function FreedomSettingsModal({ settings, currencies, avgExpenses, totalPassiveI
   };
 
   const handleUpdateRate = (index: number, newRateVal: string) => {
+    setSettingsError('');
     const val = parseFloat(newRateVal) || 0;
     const updated = [...rates];
     updated[index] = { ...updated[index], rate: val, updatedAt: new Date().toISOString() };
@@ -1235,26 +1238,28 @@ function FreedomSettingsModal({ settings, currencies, avgExpenses, totalPassiveI
   };
 
   const handleDeleteCurrency = (index: number) => {
+    setSettingsError('');
     const updated = rates.filter((_, i) => i !== index);
     setRates(updated);
   };
 
   const handleSave = () => {
+    setSettingsError('');
     const inf = parseFloat(inflation);
     if (isNaN(inf) || inf < 0 || inf > 100) {
-      alert('Укажите корректный процент инфляции (от 0 до 100%)');
+      setSettingsError('Укажите корректный процент инфляции (от 0 до 100%).');
       return;
     }
 
     const swr = parseFloat(trinitySWR);
     if (isNaN(swr) || swr <= 0 || swr > 50) {
-      alert('Укажите корректную ставку изъятия по Trinity Study (например 4.0%)');
+      setSettingsError('Укажите корректную ставку изъятия по Trinity Study (например 4.0%).');
       return;
     }
 
     const expRet = parseFloat(expectedPortfolioReturn);
     if (isNaN(expRet) || expRet <= 0 || expRet > 100) {
-      alert('Укажите корректную ожидаемую доходность портфеля (например 10%)');
+      setSettingsError('Укажите корректную ожидаемую доходность портфеля (например 10%).');
       return;
     }
 
@@ -1286,6 +1291,12 @@ function FreedomSettingsModal({ settings, currencies, avgExpenses, totalPassiveI
             <X className="w-5 h-5" />
           </button>
         </div>
+
+        {settingsError && (
+          <div className="bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium px-3 py-2 rounded-xl">
+            {settingsError}
+          </div>
+        )}
 
         <div className="space-y-5">
           {/* 1. TRINITY STUDY (4% RULE) DEDICATED SECTION */}

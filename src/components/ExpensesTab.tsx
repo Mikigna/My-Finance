@@ -5,44 +5,37 @@ import type {
   Category, 
   PaymentMethod, 
   ExpenseRole, 
-  IncomeFrequency 
+  IncomeFrequency,
+  FinancialGoal
 } from '../types';
 import { EditTransactionModal } from './EditTransactionModal';
 import { 
   PlusCircle, 
   Trash2, 
   Search, 
-  TrendingDown, 
-  TrendingUp, 
-  Wallet, 
   Calendar, 
   CreditCard, 
   Tag, 
   FileText,
   SlidersHorizontal,
-  CheckCircle2,
-  Sparkles,
   Repeat,
   Zap,
   Target,
   AlertCircle,
   Pencil,
   Receipt,
-  Camera,
-  Image as ImageIcon,
   ShieldCheck,
   Rocket,
   Flame,
-  BarChart3
+  BarChart3,
+  ArrowRight
 } from 'lucide-react';
 import { ReceiptUpload } from './ReceiptUpload';
 import { ReceiptViewerModal } from './ReceiptViewerModal';
 import {
   ResponsiveContainer,
-  ComposedChart,
-  Area,
+  LineChart,
   Line,
-  Bar,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -50,10 +43,15 @@ import {
   Legend
 } from 'recharts';
 
-export const ExpensesTab: React.FC = () => {
+interface ExpensesTabProps {
+  onOpenGoals?: () => void;
+}
+
+export const ExpensesTab: React.FC<ExpensesTabProps> = ({ onOpenGoals }) => {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [methods, setMethods] = useState<PaymentMethod[]>([]);
+  const [goals, setGoals] = useState<FinancialGoal[]>([]);
 
   // Editing Modal State
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
@@ -84,15 +82,21 @@ export const ExpensesTab: React.FC = () => {
 
   // Переключатель масштаба динамики на главной странице затрат (по дням / по месяцам)
   const [dynamicsGranularity, setDynamicsGranularity] = useState<'days' | 'months'>('months');
+  const [formError, setFormError] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
 
   const loadData = async () => {
-    const cats = await db.categories.toArray();
-    const meths = await db.methods.toArray();
-    const txs = await db.expenses.orderBy('date').reverse().toArray();
+    const [cats, meths, txs, goalsList] = await Promise.all([
+      db.categories.toArray(),
+      db.methods.toArray(),
+      db.expenses.orderBy('date').reverse().toArray(),
+      db.goals.toArray()
+    ]);
 
     setCategories(cats);
     setMethods(meths);
     setTransactions(txs);
+    setGoals(goalsList);
 
     // Set default category and method for form if available
     if (cats.length > 0 && !category) {
@@ -138,17 +142,18 @@ export const ExpensesTab: React.FC = () => {
 
   const handleAddTransaction = async (e: React.FormEvent) => {
     e.preventDefault();
-    const numAmount = parseFloat(amount);
+    setFormError(null);
+    const numAmount = parseFloat(amount.replace(/\s+/g, '').replace(',', '.'));
     if (isNaN(numAmount) || numAmount <= 0) {
-      alert('Пожалуйста, введите корректную сумму');
+      setFormError('Пожалуйста, введите корректную положительную сумму');
       return;
     }
     if (!category) {
-      alert('Пожалуйста, выберите категорию');
+      setFormError('Пожалуйста, выберите категорию');
       return;
     }
     if (!method) {
-      alert('Пожалуйста, выберите способ оплаты');
+      setFormError('Пожалуйста, выберите способ оплаты');
       return;
     }
 
@@ -176,9 +181,12 @@ export const ExpensesTab: React.FC = () => {
 
   const handleDelete = async (id?: number) => {
     if (!id) return;
-    if (confirm('Вы уверены, что хотите удалить эту запись?')) {
+    if (confirmDeleteId === id) {
       await db.expenses.delete(id);
+      setConfirmDeleteId(null);
       loadData();
+    } else {
+      setConfirmDeleteId(id);
     }
   };
 
@@ -202,17 +210,6 @@ export const ExpensesTab: React.FC = () => {
 
     return matchesSearch && matchesCategory && matchesType && matchesRole && matchesReceipt;
   });
-
-  // Calculate Totals for top cards
-  const totalIncome = transactions
-    .filter(t => t.type === 'income')
-    .reduce((sum, t) => sum + t.amount, 0);
-
-  const totalExpense = transactions
-    .filter(t => t.type === 'expense' || !t.type)
-    .reduce((sum, t) => sum + t.amount, 0);
-
-  const netBalance = totalIncome - totalExpense;
 
   // -------------------------------------------------------------
   // ДИНАМИКА ДОЛИ БАЗОВЫХ ОБЯЗАТЕЛЬСТВ И ИНВЕСТИЦИЙ В РОСТ (Пункт 3 ТЗ)
@@ -309,46 +306,95 @@ export const ExpensesTab: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Overview Balance Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between">
+      {/* Виджет: Накопления по каждой поставленной цели (в деньгах и процентах) */}
+      <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Баланс</p>
-            <p className={`text-2xl font-bold mt-1 ${netBalance >= 0 ? 'text-gray-900' : 'text-red-600'}`}>
-              {netBalance.toLocaleString('ru-RU')} ₸
+            <h2 className="text-base sm:text-lg font-bold text-gray-900 flex items-center gap-2">
+              <Target className="w-5 h-5 text-blue-600" />
+              Накопления по целям
+            </h2>
+            <p className="text-xs text-gray-500 mt-0.5">
+              Прогресс в деньгах и процентах по каждой поставленной цели
             </p>
           </div>
-          <div className="p-3 bg-blue-50 text-blue-600 rounded-xl">
-            <Wallet className="w-6 h-6" />
-          </div>
+          {onOpenGoals && (
+            <button
+              type="button"
+              onClick={onOpenGoals}
+              className="text-xs font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 self-start sm:self-auto whitespace-nowrap shrink-0"
+            >
+              <span>{goals.length > 0 ? 'Открыть цели' : 'Добавить цель'}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
 
-        <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between">
-          <div>
-            <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Доходы</p>
-            <p className="text-2xl font-bold text-emerald-600 mt-1">
-              +{totalIncome.toLocaleString('ru-RU')} ₸
+        {goals.length === 0 ? (
+          <div className="py-5 px-4 text-center border border-dashed border-gray-200 rounded-xl space-y-2">
+            <p className="text-xs text-gray-500">
+              Финансовые цели ещё не поставлены. Создайте цель во вкладке «Цели», чтобы видеть прогресс здесь.
             </p>
+            {onOpenGoals && (
+              <button
+                type="button"
+                onClick={onOpenGoals}
+                className="px-3.5 py-2 min-h-[40px] bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold rounded-xl transition-colors"
+              >
+                Перейти во вкладку «Цели»
+              </button>
+            )}
           </div>
-          <div className="p-3 bg-emerald-50 text-emerald-600 rounded-xl">
-            <TrendingUp className="w-6 h-6" />
-          </div>
-        </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 tabular-nums">
+            {goals.map(goal => {
+              const saved = goal.currentAmount || 0;
+              const target = goal.targetAmount || 0;
+              const pct = target > 0 ? Math.min(100, (saved / target) * 100) : 100;
+              const isDone = target > 0 && saved >= target;
+              const accent = isDone ? '#10b981' : (goal.color || '#2563eb');
 
-        <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between">
-          <div>
-            <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Расходы</p>
-            <p className="text-2xl font-bold text-rose-600 mt-1">
-              -{totalExpense.toLocaleString('ru-RU')} ₸
-            </p>
+              return (
+                <div
+                  key={goal.id}
+                  className="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/50 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: accent }}
+                      />
+                      <span className="font-bold text-sm text-gray-900 truncate">{goal.title}</span>
+                    </div>
+                    <span className={`text-xs font-extrabold shrink-0 ${isDone ? 'text-emerald-700' : 'text-blue-700'}`}>
+                      {pct.toFixed(1)}%
+                    </span>
+                  </div>
+
+                  <div className="flex items-baseline justify-between gap-2 text-xs">
+                    <span className="font-bold text-gray-900">
+                      {saved.toLocaleString('ru-RU')} ₸
+                    </span>
+                    <span className="text-slate-500">
+                      из {target.toLocaleString('ru-RU')} ₸
+                    </span>
+                  </div>
+
+                  <div className="h-2 w-full bg-slate-200/80 rounded-full overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all duration-500"
+                      style={{ width: `${pct}%`, backgroundColor: accent }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
           </div>
-          <div className="p-3 bg-rose-50 text-rose-600 rounded-xl">
-            <TrendingDown className="w-6 h-6" />
-          </div>
-        </div>
+        )}
       </div>
 
-      {/* 3. НОВЫЙ БЛОК: Динамика доли базовых обязательств и инвестиций в рост (за весь период) */}
+      {/* Динамика структуры расходов: только линейный график со значениями в % и деньгах */}
       <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
@@ -357,11 +403,11 @@ export const ExpensesTab: React.FC = () => {
                 <BarChart3 className="w-5 h-5" />
               </div>
               <h2 className="text-base sm:text-lg font-bold text-gray-900">
-                Динамика структуры расходов: Базовые обязательства и Рост
+                Динамика структуры расходов
               </h2>
             </div>
             <p className="text-xs text-gray-500 mt-1">
-              Отслеживание доли обязательных трат, инвестиций в будущее и утечек за весь период
+              Линейный график по долям (%) и суммам (₸): базовые обязательства, инвестиции в рост и утечки
             </p>
           </div>
 
@@ -370,7 +416,7 @@ export const ExpensesTab: React.FC = () => {
             <button
               type="button"
               onClick={() => setDynamicsGranularity('days')}
-              className={`px-3 py-1.5 rounded-lg transition-all ${
+              className={`px-3 py-1.5 rounded-lg transition-all whitespace-nowrap shrink-0 ${
                 dynamicsGranularity === 'days'
                   ? 'bg-white text-indigo-700 shadow-sm'
                   : 'text-gray-600 hover:text-gray-900'
@@ -381,7 +427,7 @@ export const ExpensesTab: React.FC = () => {
             <button
               type="button"
               onClick={() => setDynamicsGranularity('months')}
-              className={`px-3 py-1.5 rounded-lg transition-all ${
+              className={`px-3 py-1.5 rounded-lg transition-all whitespace-nowrap shrink-0 ${
                 dynamicsGranularity === 'months'
                   ? 'bg-white text-indigo-700 shadow-sm'
                   : 'text-gray-600 hover:text-gray-900'
@@ -392,148 +438,144 @@ export const ExpensesTab: React.FC = () => {
           </div>
         </div>
 
-        {/* Aggregate KPI cards for the whole period */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {/* Базовые обязательства */}
-          <div className="p-3.5 rounded-xl border border-blue-200/80 bg-blue-50/40">
-            <div className="flex items-center justify-between text-xs text-blue-900 font-bold mb-1">
-              <span className="flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-blue-600" />
-                Базовые обязательства
-              </span>
-              <span className="text-blue-700 font-extrabold text-sm">
-                {dynamicsData.overallStats.basicShare}%
-              </span>
-            </div>
-            <p className="text-base sm:text-lg font-bold text-gray-900">
-              {dynamicsData.overallStats.totalBasic.toLocaleString('ru-RU')} ₸
-            </p>
-            <div className="h-1.5 w-full bg-blue-100 rounded-full mt-2 overflow-hidden">
-              <div 
-                className="bg-blue-600 h-full rounded-full transition-all duration-500"
-                style={{ width: `${dynamicsData.overallStats.basicShare}%` }}
-              />
-            </div>
+        {/* Clean inline summary in % and ₸ */}
+        {dynamicsData.overallStats.totalExp > 0 && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600 tabular-nums border-b border-slate-100 pb-3">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-blue-600 shrink-0" />
+              <span>Базовые:</span>
+              <strong className="text-slate-900">
+                {dynamicsData.overallStats.basicShare}% · {dynamicsData.overallStats.totalBasic.toLocaleString('ru-RU')} ₸
+              </strong>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 shrink-0" />
+              <span>Рост:</span>
+              <strong className="text-slate-900">
+                {dynamicsData.overallStats.growthShare}% · {dynamicsData.overallStats.totalGrowth.toLocaleString('ru-RU')} ₸
+              </strong>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-rose-600 shrink-0" />
+              <span>Утечки:</span>
+              <strong className="text-slate-900">
+                {dynamicsData.overallStats.leakShare}% · {dynamicsData.overallStats.totalLeak.toLocaleString('ru-RU')} ₸
+              </strong>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-0.5 bg-slate-500 shrink-0" />
+              <span>Всего:</span>
+              <strong className="text-slate-900">
+                {dynamicsData.overallStats.totalExp.toLocaleString('ru-RU')} ₸
+              </strong>
+            </span>
           </div>
+        )}
 
-          {/* Инвестиции в рост */}
-          <div className="p-3.5 rounded-xl border border-emerald-200/80 bg-emerald-50/40">
-            <div className="flex items-center justify-between text-xs text-emerald-900 font-bold mb-1">
-              <span className="flex items-center gap-1.5">
-                <Rocket className="w-4 h-4 text-emerald-600" />
-                Инвестиции в рост
-              </span>
-              <span className="text-emerald-700 font-extrabold text-sm">
-                {dynamicsData.overallStats.growthShare}%
-              </span>
-            </div>
-            <p className="text-base sm:text-lg font-bold text-gray-900">
-              {dynamicsData.overallStats.totalGrowth.toLocaleString('ru-RU')} ₸
-            </p>
-            <div className="h-1.5 w-full bg-emerald-100 rounded-full mt-2 overflow-hidden">
-              <div 
-                className="bg-emerald-600 h-full rounded-full transition-all duration-500"
-                style={{ width: `${dynamicsData.overallStats.growthShare}%` }}
-              />
-            </div>
-          </div>
-
-          {/* Утечки */}
-          <div className="p-3.5 rounded-xl border border-rose-200/80 bg-rose-50/40">
-            <div className="flex items-center justify-between text-xs text-rose-900 font-bold mb-1">
-              <span className="flex items-center gap-1.5">
-                <Flame className="w-4 h-4 text-rose-600" />
-                Утечки (спонтанные/лишние)
-              </span>
-              <span className="text-rose-700 font-extrabold text-sm">
-                {dynamicsData.overallStats.leakShare}%
-              </span>
-            </div>
-            <p className="text-base sm:text-lg font-bold text-gray-900">
-              {dynamicsData.overallStats.totalLeak.toLocaleString('ru-RU')} ₸
-            </p>
-            <div className="h-1.5 w-full bg-rose-100 rounded-full mt-2 overflow-hidden">
-              <div 
-                className="bg-rose-500 h-full rounded-full transition-all duration-500"
-                style={{ width: `${dynamicsData.overallStats.leakShare}%` }}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Dynamics Area / Composed Chart */}
+        {/* Pure LineChart with % and ₸ */}
         {dynamicsData.chartPoints.length > 0 ? (
-          <div className="pt-2">
-            <div className="h-64 sm:h-72 w-full">
+          <div className="pt-1">
+            <div className="h-72 sm:h-80 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart data={dynamicsData.chartPoints}>
-                  <defs>
-                    <linearGradient id="growthGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#10b981" stopOpacity={0.4} />
-                      <stop offset="95%" stopColor="#10b981" stopOpacity={0.0} />
-                    </linearGradient>
-                    <linearGradient id="basicGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.4} />
-                      <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.0} />
-                    </linearGradient>
-                  </defs>
+                <LineChart data={dynamicsData.chartPoints} margin={{ top: 8, right: 8, left: 0, bottom: 4 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                  <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-                  <YAxis 
-                    yAxisId="share" 
-                    orientation="left" 
-                    unit="%" 
-                    domain={[0, 100]} 
-                    tick={{ fontSize: 11 }} 
+                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#475569' }} />
+                  <YAxis
+                    yAxisId="share"
+                    orientation="left"
+                    unit="%"
+                    domain={[0, 100]}
+                    tick={{ fontSize: 11, fill: '#475569' }}
                   />
-                  <YAxis 
-                    yAxisId="amount" 
-                    orientation="right" 
-                    tick={{ fontSize: 11 }} 
-                    tickFormatter={(v) => `${Math.round(v / 1000)}k`} 
+                  <YAxis
+                    yAxisId="amount"
+                    orientation="right"
+                    tick={{ fontSize: 11, fill: '#64748b' }}
+                    tickFormatter={(v) => (v >= 1000 ? `${Math.round(v / 1000)}k ₸` : `${v} ₸`)}
                   />
                   <Tooltip
-                    formatter={(val: any, name: string) => {
-                      if (name.includes('Доля')) return [`${val}%`, name];
-                      return [`${Number(val).toLocaleString('ru-RU')} ₸`, name];
+                    content={({ active, payload, label }) => {
+                      if (!active || !payload || payload.length === 0) return null;
+                      const pt = payload[0]?.payload;
+                      if (!pt) return null;
+                      return (
+                        <div className="bg-white border border-slate-200 rounded-xl shadow-lg p-3 text-xs space-y-1.5 tabular-nums">
+                          <div className="font-bold text-slate-900 border-b border-slate-100 pb-1">
+                            Период: {label}
+                          </div>
+                          <div className="flex items-center justify-between gap-4">
+                            <span className="text-blue-700 font-semibold">Базовые обязательства</span>
+                            <span className="font-bold text-slate-900">
+                              {pt.basicPercent}% · {pt.basic.toLocaleString('ru-RU')} ₸
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-4">
+                            <span className="text-emerald-700 font-semibold">Инвестиции в рост</span>
+                            <span className="font-bold text-slate-900">
+                              {pt.growthPercent}% · {pt.growth.toLocaleString('ru-RU')} ₸
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-4">
+                            <span className="text-rose-700 font-semibold">Утечки</span>
+                            <span className="font-bold text-slate-900">
+                              {pt.leakPercent}% · {pt.leak.toLocaleString('ru-RU')} ₸
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-4 pt-1 border-t border-slate-100">
+                            <span className="text-slate-600 font-semibold">Итого расходы</span>
+                            <span className="font-extrabold text-slate-900">
+                              {pt.total.toLocaleString('ru-RU')} ₸
+                            </span>
+                          </div>
+                        </div>
+                      );
                     }}
-                    labelFormatter={(label) => `Период: ${label}`}
                   />
                   <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '11px' }} />
-                  <Area
+                  <Line
                     yAxisId="share"
                     type="monotone"
                     dataKey="basicPercent"
-                    name="Доля базовых обязательств (%)"
+                    name="Базовые обязательства (%)"
                     stroke="#2563eb"
-                    strokeWidth={2}
-                    fill="url(#basicGrad)"
+                    strokeWidth={2.5}
+                    dot={{ r: 3.5, fill: '#2563eb' }}
+                    activeDot={{ r: 5 }}
                   />
-                  <Area
+                  <Line
                     yAxisId="share"
                     type="monotone"
                     dataKey="growthPercent"
-                    name="Доля инвестиций в рост (%)"
+                    name="Инвестиции в рост (%)"
                     stroke="#059669"
                     strokeWidth={2.5}
-                    fill="url(#growthGrad)"
+                    dot={{ r: 3.5, fill: '#059669' }}
+                    activeDot={{ r: 5 }}
                   />
                   <Line
                     yAxisId="share"
                     type="monotone"
                     dataKey="leakPercent"
-                    name="Доля утечек (%)"
+                    name="Утечки (%)"
                     stroke="#e11d48"
                     strokeWidth={2}
-                    strokeDasharray="4 4"
-                    dot={{ r: 3 }}
+                    dot={{ r: 3, fill: '#e11d48' }}
+                    activeDot={{ r: 5 }}
                   />
-                </ComposedChart>
+                  <Line
+                    yAxisId="amount"
+                    type="monotone"
+                    dataKey="total"
+                    name="Сумма расходов (₸)"
+                    stroke="#475569"
+                    strokeWidth={2}
+                    strokeDasharray="5 4"
+                    dot={{ r: 3, fill: '#475569' }}
+                    activeDot={{ r: 5 }}
+                  />
+                </LineChart>
               </ResponsiveContainer>
             </div>
-            <p className="text-[11px] text-gray-500 text-center mt-1">
-              💡 Здоровая финансовая модель: снижать долю утечек, стабильно держать базовые обязательства и максимизировать долю инвестиций в рост.
-            </p>
           </div>
         ) : (
           <div className="py-8 text-center text-gray-400 text-xs border border-dashed border-gray-200 rounded-xl">
@@ -549,7 +591,14 @@ export const ExpensesTab: React.FC = () => {
           Добавить транзакцию
         </h2>
 
-        <form onSubmit={handleAddTransaction} className="space-y-4">
+        <form onSubmit={handleAddTransaction} noValidate className="space-y-4">
+          {formError && (
+            <div className="p-3 bg-rose-50 text-rose-700 border border-rose-200 rounded-xl text-xs font-semibold flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{formError}</span>
+            </div>
+          )}
+
           {/* Type Switcher */}
           <div className="flex bg-gray-100 p-1 rounded-xl">
             <button
@@ -581,13 +630,15 @@ export const ExpensesTab: React.FC = () => {
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-1">Сумма (₸)</label>
               <input
-                type="number"
-                step="0.01"
+                type="text"
+                inputMode="decimal"
                 placeholder="0.00"
                 value={amount}
-                onChange={e => setAmount(e.target.value)}
-                className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-gray-900 font-semibold"
-                required
+                onChange={e => {
+                  setAmount(e.target.value);
+                  if (formError) setFormError(null);
+                }}
+                className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-gray-900 font-semibold tabular-nums"
               />
             </div>
 
@@ -989,19 +1040,40 @@ export const ExpensesTab: React.FC = () => {
                     </span>
                     <div className="flex items-center gap-1">
                       <button
+                        type="button"
                         onClick={() => setEditingTransaction(item)}
                         className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
                         title="Редактировать операцию"
                       >
                         <Pencil className="w-4 h-4" />
                       </button>
-                      <button
-                        onClick={() => handleDelete(item.id)}
-                        className="p-1.5 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                        title="Удалить"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      {confirmDeleteId === item.id ? (
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(item.id)}
+                            className="px-2 py-1 text-[11px] font-bold bg-rose-600 text-white rounded-lg hover:bg-rose-700"
+                          >
+                            Удалить
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(null)}
+                            className="px-2 py-1 text-[11px] font-semibold bg-slate-100 text-slate-600 rounded-lg hover:bg-slate-200"
+                          >
+                            Отмена
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(item.id)}
+                          className="p-1.5 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                          title="Удалить"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>

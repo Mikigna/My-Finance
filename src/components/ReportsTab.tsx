@@ -44,6 +44,7 @@ export const ReportsTab: React.FC = () => {
   
   // Date filters
   const now = new Date();
+  const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
   const lastDayOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split('T')[0];
 
@@ -248,7 +249,6 @@ export const ReportsTab: React.FC = () => {
       if (t.date) allMonthsSet.add(t.date.substring(0, 7));
     });
 
-    const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     allMonthsSet.add(currentMonthKey);
 
     const sortedMonths = Array.from(allMonthsSet).sort();
@@ -271,7 +271,7 @@ export const ReportsTab: React.FC = () => {
         balance: bal
       };
     });
-  }, [expenses, now]);
+  }, [expenses, currentMonthKey]);
 
   // Group by Date/Month for Bar Chart within selected period
   const monthMap: { [key: string]: { month: string; income: number; expense: number } } = {};
@@ -296,7 +296,6 @@ export const ReportsTab: React.FC = () => {
       if (t.date) allMonthsSet.add(t.date.substring(0, 7));
     });
 
-    const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     allMonthsSet.add(currentMonthKey);
 
     const sortedMonths = Array.from(allMonthsSet).sort();
@@ -308,7 +307,7 @@ export const ReportsTab: React.FC = () => {
 
     const data = sortedMonths.map(mKey => {
       const monthTxs = expenses.filter(
-        t => t.date.startsWith(mKey) && (t.type || 'expense') === dynamicsType
+        t => Boolean(t.date) && t.date.startsWith(mKey) && (t.type || 'expense') === dynamicsType
       );
 
       const totalTypeMonth = monthTxs.reduce((sum, t) => sum + t.amount, 0);
@@ -369,7 +368,7 @@ export const ReportsTab: React.FC = () => {
         changePercent
       }
     };
-  }, [expenses, dynamicsType, selectedDynamicsCategories, now]);
+  }, [expenses, dynamicsType, selectedDynamicsCategories, currentMonthKey]);
 
   // CSV Export logic
   const exportCSV = () => {

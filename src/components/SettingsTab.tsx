@@ -37,6 +37,10 @@ export const SettingsTab: React.FC = () => {
   // Status message / toast
   const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [confirmDeleteCatId, setConfirmDeleteCatId] = useState<number | null>(null);
+  const [confirmDeleteMethodId, setConfirmDeleteMethodId] = useState<number | null>(null);
+  const [confirmResetDb, setConfirmResetDb] = useState(false);
+  const [pendingImportFile, setPendingImportFile] = useState<{ name: string; content: string } | null>(null);
 
   const loadData = async () => {
     const cats = await db.categories.toArray();
@@ -81,11 +85,10 @@ export const SettingsTab: React.FC = () => {
   // Delete Category
   const handleDeleteCategory = async (id?: number, name?: string) => {
     if (!id) return;
-    if (window.confirm(`Удалить категорию "${name}"?`)) {
-      await db.categories.delete(id);
-      showToast(`Категория "${name}" удалена`);
-      loadData();
-    }
+    await db.categories.delete(id);
+    setConfirmDeleteCatId(null);
+    showToast(`Категория "${name}" удалена`);
+    loadData();
   };
 
   // Add Payment Method
@@ -111,11 +114,10 @@ export const SettingsTab: React.FC = () => {
   // Delete Method
   const handleDeleteMethod = async (id?: number, name?: string) => {
     if (!id) return;
-    if (window.confirm(`Удалить способ оплаты "${name}"?`)) {
-      await db.methods.delete(id);
-      showToast(`Способ оплаты "${name}" удален`);
-      loadData();
-    }
+    await db.methods.delete(id);
+    setConfirmDeleteMethodId(null);
+    showToast(`Способ оплаты "${name}" удален`);
+    loadData();
   };
 
   // Резервная копия: Экспорт в JSON
@@ -136,29 +138,15 @@ export const SettingsTab: React.FC = () => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const confirmed = window.confirm(
-      'Внимание! Импорт из файла перезапишет текущие данные в IndexedDB на вашем устройстве.\n\nПродолжить восстановление?'
-    );
-
-    if (!confirmed) {
-      e.target.value = '';
-      return;
-    }
-
     setIsProcessing(true);
     const reader = new FileReader();
 
     reader.onload = async (event) => {
       try {
         const content = event.target?.result as string;
-        const stats = await importDataFromJSON(content);
-
-        showToast(
-          `Данные успешно восстановлены! Загружено: ${stats.expensesCount} операций, ${stats.categoriesCount} категорий, ${stats.budgetsCount} бюджетов.`
-        );
-        loadData();
+        setPendingImportFile({ name: file.name, content });
       } catch (err: any) {
-        showToast(err?.message || 'Ошибка при восстановлении файла', 'error');
+        showToast(err?.message || 'Ошибка при чтении файла', 'error');
       } finally {
         setIsProcessing(false);
         e.target.value = '';
@@ -174,23 +162,35 @@ export const SettingsTab: React.FC = () => {
     reader.readAsText(file);
   };
 
+  const confirmImportFile = async () => {
+    if (!pendingImportFile) return;
+    setIsProcessing(true);
+    try {
+      const stats = await importDataFromJSON(pendingImportFile.content);
+      setPendingImportFile(null);
+      showToast(
+        `Данные успешно восстановлены! Загружено: ${stats.expensesCount} операций, ${stats.categoriesCount} категорий, ${stats.budgetsCount} бюджетов.`
+      );
+      loadData();
+    } catch (err: any) {
+      showToast(err?.message || 'Ошибка при восстановлении файла', 'error');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
   // Сброс базы данных
   const handleReset = async () => {
-    const confirmed = window.confirm(
-      'Внимание! Все операции, планы бюджета и категории будут сброшены до начальных настроек.\n\nПеред сбросом рекомендуется скачать резервную копию JSON.\n\nВы уверены?'
-    );
-
-    if (confirmed) {
-      setIsProcessing(true);
-      try {
-        await resetDatabaseToDefault();
-        showToast('База данных успешно сброшена до стандартных значений');
-        loadData();
-      } catch (err: any) {
-        showToast('Ошибка при сбросе данных', 'error');
-      } finally {
-        setIsProcessing(false);
-      }
+    setIsProcessing(true);
+    try {
+      await resetDatabaseToDefault();
+      setConfirmResetDb(false);
+      showToast('База данных успешно сброшена до стандартных значений');
+      loadData();
+    } catch (err: any) {
+      showToast('Ошибка при сбросе данных', 'error');
+    } finally {
+      setIsProcessing(false);
     }
   };
 
@@ -287,15 +287,65 @@ export const SettingsTab: React.FC = () => {
           </div>
         </div>
 
-        <div className="pt-2 border-t border-gray-100 flex justify-between items-center">
-          <button
-            onClick={handleReset}
-            disabled={isProcessing}
-            className="text-xs text-rose-600 hover:text-rose-700 font-semibold flex items-center gap-1.5 py-1 disabled:opacity-50"
-          >
-            <AlertTriangle className="w-3.5 h-3.5" />
-            Сбросить локальную базу данных
-          </button>
+        {pendingImportFile && (
+          <div className="p-3.5 rounded-xl border border-amber-200 bg-amber-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="text-xs text-amber-900">
+              <p className="font-bold">Подтвердите восстановление из «{pendingImportFile.name}»</p>
+              <p className="text-amber-800 mt-0.5">Импорт перезапишет текущие локальные данные в IndexedDB.</p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={confirmImportFile}
+                disabled={isProcessing}
+                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap disabled:opacity-50"
+              >
+                Восстановить
+              </button>
+              <button
+                type="button"
+                onClick={() => setPendingImportFile(null)}
+                disabled={isProcessing}
+                className="px-3 py-1.5 rounded-lg bg-white border border-amber-200 text-amber-900 text-xs font-semibold whitespace-nowrap"
+              >
+                Отмена
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="pt-2 border-t border-gray-100 flex flex-wrap justify-between items-center gap-2">
+          {confirmResetDb ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold text-rose-700">Сбросить все операции и бюджеты?</span>
+              <button
+                type="button"
+                onClick={handleReset}
+                disabled={isProcessing}
+                className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold whitespace-nowrap disabled:opacity-50"
+              >
+                Да, сбросить
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmResetDb(false)}
+                disabled={isProcessing}
+                className="px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold whitespace-nowrap"
+              >
+                Отмена
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmResetDb(true)}
+              disabled={isProcessing}
+              className="text-xs text-rose-600 hover:text-rose-700 font-semibold flex items-center gap-1.5 py-1 disabled:opacity-50"
+            >
+              <AlertTriangle className="w-3.5 h-3.5" />
+              Сбросить локальную базу данных
+            </button>
+          )}
           <span className="text-[11px] text-gray-400">IndexedDB: FinanceDB (v4)</span>
         </div>
       </div>
@@ -343,16 +393,36 @@ export const SettingsTab: React.FC = () => {
                 .map(c => (
                   <div
                     key={c.id}
-                    className="flex justify-between items-center p-2.5 bg-gray-50 rounded-xl border border-gray-100 text-sm font-medium"
+                    className="flex justify-between items-center gap-2 p-2.5 bg-gray-50 rounded-xl border border-gray-100 text-sm font-medium"
                   >
-                    <span className="text-gray-800">{c.name}</span>
-                    <button
-                      onClick={() => handleDeleteCategory(c.id, c.name)}
-                      className="p-1 text-gray-400 hover:text-rose-600 transition-colors"
-                      title="Удалить категорию"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <span className="text-gray-800 truncate">{c.name}</span>
+                    {confirmDeleteCatId === c.id ? (
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCategory(c.id, c.name)}
+                          className="px-2 py-0.5 rounded-md bg-rose-600 text-white text-xs font-semibold whitespace-nowrap"
+                        >
+                          Удалить
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteCatId(null)}
+                          className="px-2 py-0.5 rounded-md bg-gray-200 text-gray-700 text-xs font-semibold whitespace-nowrap"
+                        >
+                          Отмена
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => c.id && setConfirmDeleteCatId(c.id)}
+                        className="p-1 text-gray-400 hover:text-rose-600 transition-colors shrink-0"
+                        title="Удалить категорию"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
                 ))}
             </div>
@@ -366,16 +436,36 @@ export const SettingsTab: React.FC = () => {
                 .map(c => (
                   <div
                     key={c.id}
-                    className="flex justify-between items-center p-2.5 bg-gray-50 rounded-xl border border-gray-100 text-sm font-medium"
+                    className="flex justify-between items-center gap-2 p-2.5 bg-gray-50 rounded-xl border border-gray-100 text-sm font-medium"
                   >
-                    <span className="text-gray-800">{c.name}</span>
-                    <button
-                      onClick={() => handleDeleteCategory(c.id, c.name)}
-                      className="p-1 text-gray-400 hover:text-rose-600 transition-colors"
-                      title="Удалить категорию"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <span className="text-gray-800 truncate">{c.name}</span>
+                    {confirmDeleteCatId === c.id ? (
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCategory(c.id, c.name)}
+                          className="px-2 py-0.5 rounded-md bg-rose-600 text-white text-xs font-semibold whitespace-nowrap"
+                        >
+                          Удалить
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteCatId(null)}
+                          className="px-2 py-0.5 rounded-md bg-gray-200 text-gray-700 text-xs font-semibold whitespace-nowrap"
+                        >
+                          Отмена
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => c.id && setConfirmDeleteCatId(c.id)}
+                        className="p-1 text-gray-400 hover:text-rose-600 transition-colors shrink-0"
+                        title="Удалить категорию"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
                 ))}
             </div>
@@ -411,16 +501,36 @@ export const SettingsTab: React.FC = () => {
           {methods.map(m => (
             <div
               key={m.id}
-              className="flex justify-between items-center p-2.5 bg-gray-50 rounded-xl border border-gray-100 text-sm font-medium"
+              className="flex justify-between items-center gap-2 p-2.5 bg-gray-50 rounded-xl border border-gray-100 text-sm font-medium"
             >
-              <span className="text-gray-800">{m.name}</span>
-              <button
-                onClick={() => handleDeleteMethod(m.id, m.name)}
-                className="p-1 text-gray-400 hover:text-rose-600 transition-colors"
-                title="Удалить способ оплаты"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
+              <span className="text-gray-800 truncate">{m.name}</span>
+              {confirmDeleteMethodId === m.id ? (
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteMethod(m.id, m.name)}
+                    className="px-2 py-0.5 rounded-md bg-rose-600 text-white text-xs font-semibold whitespace-nowrap"
+                  >
+                    Удалить
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteMethodId(null)}
+                    className="px-2 py-0.5 rounded-md bg-gray-200 text-gray-700 text-xs font-semibold whitespace-nowrap"
+                  >
+                    Отмена
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => m.id && setConfirmDeleteMethodId(m.id)}
+                  className="p-1 text-gray-400 hover:text-rose-600 transition-colors shrink-0"
+                  title="Удалить способ оплаты"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              )}
             </div>
           ))}
         </div>

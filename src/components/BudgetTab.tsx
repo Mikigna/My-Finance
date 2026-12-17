@@ -14,11 +14,8 @@ import {
   TrendingUp,
   TrendingDown,
   ArrowRightLeft,
-  RefreshCw,
   Copy,
-  Plus,
   Edit2,
-  Check,
   X,
   AlertTriangle,
   CheckCircle2,
@@ -32,18 +29,12 @@ import {
   ResponsiveContainer,
   BarChart,
   Bar,
-  Cell,
   LabelList,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip
 } from 'recharts';
-
-interface RolloverItem {
-  amount: number;
-  selected: boolean;
-}
 
 export const BudgetTab: React.FC = () => {
   // Navigation / Period
@@ -74,19 +65,21 @@ export const BudgetTab: React.FC = () => {
   const [isEditModalOpen, setIsEditModalOpen] = useState<boolean>(false);
   const [editingCategory, setEditingCategory] = useState<string>('');
   const [editingPlanAmount, setEditingPlanAmount] = useState<string>('');
-  const [editingCarriedOver, setEditingCarriedOver] = useState<string>('');
 
   const [isReallocateModalOpen, setIsReallocateModalOpen] = useState<boolean>(false);
   const [reallocateFrom, setReallocateFrom] = useState<string>('');
   const [reallocateTo, setReallocateTo] = useState<string>('');
   const [reallocateAmount, setReallocateAmount] = useState<string>('');
   const [reallocateReason, setReallocateReason] = useState<string>('');
+  const [reallocError, setReallocError] = useState<string | null>(null);
 
-  const [isRolloverModalOpen, setIsRolloverModalOpen] = useState<boolean>(false);
-  const [rolloverOptions, setRolloverOptions] = useState<Record<string, RolloverItem>>({});
-
-
+  const [statusNotice, setStatusNotice] = useState<{ text: string; type: 'info' | 'error' } | null>(null);
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState<boolean>(false);
+
+  const showStatusNotice = (text: string, type: 'info' | 'error' = 'info') => {
+    setStatusNotice({ text, type });
+    setTimeout(() => setStatusNotice(null), 4000);
+  };
 
   // Compute Active Period Strings & Bounds
   const activePeriodKey = periodType === 'month' ? selectedMonth : `custom_${customStartDate}_${customEndDate}`;
@@ -306,77 +299,57 @@ export const BudgetTab: React.FC = () => {
     return result;
   }, [categories, budgetType, budgetItems, periodTransactions]);
 
-  // Calculate Plan, Fact, Rollover, Reallocation, Saldo & % per Category
+  // Calculate Plan, Fact, Deviation & % per Category (sorted descending)
   const categoryBudgetStats = useMemo(() => {
-    return currentCategories.map(cat => {
-      const budgetItem = budgetItems.find(b => b.category === cat.name && b.type === budgetType);
-      const planned = budgetItem?.plannedAmount || 0;
-      const carriedOver = budgetItem?.carriedOverAmount || 0;
-      const reallocated = budgetItem?.reallocatedAmount || 0;
-      const totalBudget = planned + carriedOver + reallocated;
+    return currentCategories
+      .map(cat => {
+        const budgetItem = budgetItems.find(b => b.category === cat.name && b.type === budgetType);
+        const planned = budgetItem?.plannedAmount || 0;
+        const carriedOver = budgetItem?.carriedOverAmount || 0;
+        const reallocated = budgetItem?.reallocatedAmount || 0;
+        const totalBudget = planned + carriedOver + reallocated;
 
-      // Actual spent / received in period
-      const fact = periodTransactions
-        .filter(t => t.category === cat.name && t.type === budgetType)
-        .reduce((sum, t) => sum + t.amount, 0);
+        // Actual spent / received in period
+        const fact = periodTransactions
+          .filter(t => t.category === cat.name && t.type === budgetType)
+          .reduce((sum, t) => sum + t.amount, 0);
 
-      // Saldo (Остаток / Разница)
-      // For expense: positive saldo means money is left, negative means overspent
-      // For income: positive saldo means extra earned, negative means underperformed
-      const saldo = budgetType === 'expense' ? totalBudget - fact : fact - totalBudget;
+        // Отклонение (Факт - План): + означает выше плана, - означает ниже плана
+        const deviation = fact - totalBudget;
 
-      // Completion %
-      const percent = totalBudget > 0 ? (fact / totalBudget) * 100 : (fact > 0 ? 100 : 0);
+        // Благоприятность отклонения: для расходов <= 0 хорошо, для доходов >= 0 хорошо
+        const isFavorable = budgetType === 'expense' ? deviation <= 0 : deviation >= 0;
 
-      // Traffic Light State
-      // For Expense: Green (< 80%), Yellow (80% - 100%), Red (> 100%)
-      // For Income: Red (< 70%), Yellow (70% - 99.9%), Green (>= 100%)
-      let trafficColor: 'green' | 'yellow' | 'red' = 'green';
-      if (budgetType === 'expense') {
-        if (totalBudget === 0 && fact > 0) {
-          trafficColor = 'red';
-        } else if (percent > 100) {
-          trafficColor = 'red';
-        } else if (percent >= 80) {
-          trafficColor = 'yellow';
-        } else {
-          trafficColor = 'green';
-        }
-      } else {
-        if (percent >= 100) {
-          trafficColor = 'green';
-        } else if (percent >= 70) {
-          trafficColor = 'yellow';
-        } else {
-          trafficColor = 'red';
-        }
-      }
+        // Completion %
+        const percent = totalBudget > 0 ? (fact / totalBudget) * 100 : (fact > 0 ? 100 : 0);
 
-      return {
-        category: cat.name,
-        color: cat.color || '#3b82f6',
-        planned,
-        carriedOver,
-        reallocated,
-        totalBudget,
-        fact,
-        saldo,
-        percent,
-        trafficColor,
-        budgetId: budgetItem?.id
-      };
-    });
+        return {
+          category: cat.name,
+          color: cat.color || '#3b82f6',
+          planned,
+          carriedOver,
+          reallocated,
+          totalBudget,
+          fact,
+          deviation,
+          isFavorable,
+          percent,
+          budgetId: budgetItem?.id
+        };
+      })
+      .sort((a, b) => {
+        if (b.fact !== a.fact) return b.fact - a.fact;
+        if (b.totalBudget !== a.totalBudget) return b.totalBudget - a.totalBudget;
+        return a.category.localeCompare(b.category, 'ru');
+      });
   }, [currentCategories, budgetItems, periodTransactions, budgetType]);
 
   // Overall Totals for the Budget Type
   const totalPlanned = categoryBudgetStats.reduce((sum, i) => sum + i.planned, 0);
-  const totalCarriedOver = categoryBudgetStats.reduce((sum, i) => sum + i.carriedOver, 0);
-  const totalReallocated = categoryBudgetStats.reduce((sum, i) => sum + i.reallocated, 0);
   const grandTotalBudget = categoryBudgetStats.reduce((sum, i) => sum + i.totalBudget, 0);
   const grandTotalFact = categoryBudgetStats.reduce((sum, i) => sum + i.fact, 0);
-  const grandTotalSaldo = budgetType === 'expense' 
-    ? grandTotalBudget - grandTotalFact 
-    : grandTotalFact - grandTotalBudget;
+  const grandTotalDeviation = grandTotalFact - grandTotalBudget;
+  const grandTotalFavorable = budgetType === 'expense' ? grandTotalDeviation <= 0 : grandTotalDeviation >= 0;
   const grandTotalPercent = grandTotalBudget > 0 ? (grandTotalFact / grandTotalBudget) * 100 : 0;
 
   // Historical averages memo for current view & modal hints
@@ -392,20 +365,19 @@ export const BudgetTab: React.FC = () => {
     const monthsUsed = budgetType === 'income' ? incMonthsCount : expMonthsCount;
     if (monthsUsed === 0) return;
 
+    const existingList = await db.budgets.where('period').equals(activePeriodKey).toArray();
     const targetCats = categories.filter(c => c.type === budgetType);
     for (const cat of targetCats) {
       const catName = (cat.name || '').trim();
       const hist = avgMap[`${budgetType}::${catName}`];
       const avgVal = hist ? hist.avg : 0;
-      const existing = await db.budgets.where({ period: activePeriodKey, category: catName }).first();
+      const existing = existingList.find(b => b.category === catName && b.type === budgetType);
       if (existing && existing.id) {
-        if (existing.type === budgetType) {
-          await db.budgets.update(existing.id, {
-            plannedAmount: avgVal,
-            note: `Авторасчет: среднее за ${monthsUsed} мес.`,
-            updatedAt: new Date().toISOString()
-          });
-        }
+        await db.budgets.update(existing.id, {
+          plannedAmount: avgVal,
+          note: `Авторасчет: среднее за ${monthsUsed} мес.`,
+          updatedAt: new Date().toISOString()
+        });
       } else if (avgVal > 0) {
         await db.budgets.add({
           period: activePeriodKey,
@@ -419,6 +391,7 @@ export const BudgetTab: React.FC = () => {
         });
       }
     }
+    showStatusNotice(`Планы заполнены по среднему за ${monthsUsed} мес.`);
     await loadData();
   };
 
@@ -432,9 +405,13 @@ export const BudgetTab: React.FC = () => {
       rangeBase: number;
       barValue: number;
       delta: number;
+      planned: number;
+      fact: number;
+      runningStart: number;
       runningEnd: number;
       kind: 'start' | 'increase' | 'decrease' | 'end';
       fill: string;
+      labelColor: string;
       meaning: string;
     };
 
@@ -447,27 +424,35 @@ export const BudgetTab: React.FC = () => {
       }))
       .filter(v => v.delta !== 0);
 
-    // Put positive variances first, then negative variances so intermediate running levels stay clean and ordered
+    // Classic bridge: all increases stepping up cleanly first, then all decreases stepping down to Fact
     const increases = variances.filter(v => v.delta > 0).sort((a, b) => b.delta - a.delta);
     const decreases = variances.filter(v => v.delta < 0).sort((a, b) => a.delta - b.delta);
 
     const compactFactors = (
-      list: { category: string; delta: number }[],
+      list: { category: string; planned: number; fact: number; delta: number }[],
       otherLabel: string,
       maxItems: number
     ) => {
       if (list.length <= maxItems) return list;
       const head = list.slice(0, maxItems - 1);
-      const restSum = list.slice(maxItems - 1).reduce((s, x) => s + x.delta, 0);
-      return [...head, { category: otherLabel, delta: restSum }];
+      const rest = list.slice(maxItems - 1);
+      return [
+        ...head,
+        {
+          category: otherLabel,
+          planned: rest.reduce((s, x) => s + x.planned, 0),
+          fact: rest.reduce((s, x) => s + x.fact, 0),
+          delta: rest.reduce((s, x) => s + x.delta, 0)
+        }
+      ];
     };
 
-    const topInc = compactFactors(increases, 'Прочие (+)', 5);
-    const topDec = compactFactors(decreases, 'Прочие (-)', 5);
+    const topInc = compactFactors(increases, 'Прочие (+)', 4);
+    const topDec = compactFactors(decreases, 'Прочие (-)', 4);
     const orderedFactors = [...topInc, ...topDec];
 
     const steps: WaterfallStep[] = [];
-    const shorten = (s: string) => (s.length > 13 ? `${s.slice(0, 12)}…` : s);
+    const shorten = (s: string) => (s.length > 11 ? `${s.slice(0, 10)}…` : s);
 
     steps.push({
       name: 'План бюджета',
@@ -475,10 +460,14 @@ export const BudgetTab: React.FC = () => {
       rangeBase: 0,
       barValue: Math.max(0, grandTotalBudget),
       delta: grandTotalBudget,
+      planned: grandTotalBudget,
+      fact: grandTotalBudget,
+      runningStart: 0,
       runningEnd: grandTotalBudget,
       kind: 'start',
-      fill: '#3b82f6',
-      meaning: budgetType === 'expense' ? 'Запланированный лимит' : 'Запланированный доход'
+      fill: '#2563eb',
+      labelColor: '#1d4ed8',
+      meaning: budgetType === 'expense' ? 'Стартовый лимит' : 'Целевой план'
     });
 
     let running = grandTotalBudget;
@@ -491,6 +480,7 @@ export const BudgetTab: React.FC = () => {
       const isInc = f.delta > 0;
       const isFavorable = budgetType === 'expense' ? !isInc : isInc;
       const fill = isFavorable ? '#10b981' : '#ef4444';
+      const labelColor = isFavorable ? '#047857' : '#dc2626';
       const meaning = budgetType === 'expense'
         ? (isInc ? 'Перерасход сверх плана' : 'Экономия к плану')
         : (isInc ? 'Перевыполнение плана' : 'Недобор к плану');
@@ -501,9 +491,13 @@ export const BudgetTab: React.FC = () => {
         rangeBase: Math.max(0, Math.min(start, end)),
         barValue: Math.abs(f.delta),
         delta: f.delta,
+        planned: f.planned,
+        fact: f.fact,
+        runningStart: start,
         runningEnd: end,
         kind: isInc ? 'increase' : 'decrease',
         fill,
+        labelColor,
         meaning
       });
     });
@@ -514,10 +508,14 @@ export const BudgetTab: React.FC = () => {
       rangeBase: 0,
       barValue: Math.max(0, grandTotalFact),
       delta: grandTotalFact,
+      planned: grandTotalBudget,
+      fact: grandTotalFact,
+      runningStart: 0,
       runningEnd: grandTotalFact,
       kind: 'end',
       fill: '#0f172a',
-      meaning: budgetType === 'expense' ? 'Фактические расходы' : 'Фактические доходы'
+      labelColor: '#0f172a',
+      meaning: budgetType === 'expense' ? 'Фактический расход' : 'Фактический доход'
     });
 
     return steps;
@@ -526,17 +524,16 @@ export const BudgetTab: React.FC = () => {
   // Save / Update Budget Item
   const handleSaveBudgetItem = async (e: React.FormEvent) => {
     e.preventDefault();
-    const planned = parseFloat(editingPlanAmount) || 0;
-    const carriedOver = parseFloat(editingCarriedOver) || 0;
+    const planned = parseFloat(editingPlanAmount.replace(/\s+/g, '').replace(',', '.')) || 0;
 
-    const existing = await db.budgets
+    const candidates = await db.budgets
       .where({ period: activePeriodKey, category: editingCategory })
-      .first();
+      .toArray();
+    const existing = candidates.find(b => b.type === budgetType);
 
     if (existing && existing.id) {
       await db.budgets.update(existing.id, {
         plannedAmount: planned,
-        carriedOverAmount: carriedOver,
         updatedAt: new Date().toISOString()
       });
     } else {
@@ -545,7 +542,7 @@ export const BudgetTab: React.FC = () => {
         category: editingCategory,
         type: budgetType,
         plannedAmount: planned,
-        carriedOverAmount: carriedOver,
+        carriedOverAmount: 0,
         reallocatedAmount: 0,
         updatedAt: new Date().toISOString()
       });
@@ -555,34 +552,35 @@ export const BudgetTab: React.FC = () => {
     loadData();
   };
 
-  const openEditModal = (catName: string, currentPlan: number, currentCarried: number) => {
+  const openEditModal = (catName: string, currentPlan: number) => {
     setEditingCategory(catName);
     setEditingPlanAmount(currentPlan.toString());
-    setEditingCarriedOver(currentCarried.toString());
     setIsEditModalOpen(true);
   };
 
   // Reallocate Budget between categories (Перераспределение)
   const handleReallocateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const amountNum = parseFloat(reallocateAmount);
+    setReallocError(null);
+    const amountNum = parseFloat(reallocateAmount.replace(/\s+/g, '').replace(',', '.'));
     if (!reallocateFrom || !reallocateTo) {
-      alert('Пожалуйста, выберите обе категории');
+      setReallocError('Пожалуйста, выберите обе категории');
       return;
     }
     if (reallocateFrom === reallocateTo) {
-      alert('Категория-источник и категория-получатель должны быть разными');
+      setReallocError('Категория-источник и категория-получатель должны быть разными');
       return;
     }
     if (isNaN(amountNum) || amountNum <= 0) {
-      alert('Введите корректную сумму для перераспределения');
+      setReallocError('Введите корректную положительную сумму для перераспределения');
       return;
     }
 
     // Update 'from' category budget item (- amountNum)
-    let fromItem = await db.budgets.where({ period: activePeriodKey, category: reallocateFrom }).first();
+    const fromCandidates = await db.budgets.where({ period: activePeriodKey, category: reallocateFrom }).toArray();
+    const fromItem = fromCandidates.find(b => b.type === budgetType);
     if (!fromItem) {
-      const id = await db.budgets.add({
+      await db.budgets.add({
         period: activePeriodKey,
         category: reallocateFrom,
         type: budgetType,
@@ -599,7 +597,8 @@ export const BudgetTab: React.FC = () => {
     }
 
     // Update 'to' category budget item (+ amountNum)
-    let toItem = await db.budgets.where({ period: activePeriodKey, category: reallocateTo }).first();
+    const toCandidates = await db.budgets.where({ period: activePeriodKey, category: reallocateTo }).toArray();
+    const toItem = toCandidates.find(b => b.type === budgetType);
     if (!toItem) {
       await db.budgets.add({
         period: activePeriodKey,
@@ -630,96 +629,7 @@ export const BudgetTab: React.FC = () => {
     setIsReallocateModalOpen(false);
     setReallocateAmount('');
     setReallocateReason('');
-    loadData();
-  };
-
-  // Open Rollover Modal (Calculate previous period remaining saldo)
-  const openRolloverModal = async () => {
-    // Determine previous month
-    let prevPeriodKey = '';
-    if (periodType === 'month') {
-      const [yStr, mStr] = selectedMonth.split('-');
-      let y = parseInt(yStr, 10);
-      let m = parseInt(mStr, 10) - 1;
-      if (m < 1) {
-        m = 12;
-        y -= 1;
-      }
-      prevPeriodKey = `${y}-${String(m).padStart(2, '0')}`;
-    }
-
-    if (!prevPeriodKey) {
-      alert('Перенос остатков доступен при помесячном планировании.');
-      return;
-    }
-
-    // Fetch previous month's budgets and transactions
-    const prevBudgets = await db.budgets.where('period').equals(prevPeriodKey).toArray();
-    const [prevY, prevM] = prevPeriodKey.split('-');
-    const prevStart = `${prevY}-${prevM}-01`;
-    const prevEndDateObj = new Date(parseInt(prevY, 10), parseInt(prevM, 10), 0);
-    const prevEnd = prevEndDateObj.toISOString().split('T')[0];
-
-    const prevTxs = await db.expenses
-      .filter(t => t.date >= prevStart && t.date <= prevEnd)
-      .toArray();
-
-    const rolloverData: { [category: string]: { amount: number; selected: boolean } } = {};
-
-    categories.filter(c => c.type === budgetType).forEach(cat => {
-      const b = prevBudgets.find(item => item.category === cat.name && item.type === budgetType);
-      const prevPlan = b?.plannedAmount || 0;
-      const prevCarried = b?.carriedOverAmount || 0;
-      const prevReallocated = b?.reallocatedAmount || 0;
-      const prevTotalBudget = prevPlan + prevCarried + prevReallocated;
-
-      const prevFact = prevTxs
-        .filter(t => t.category === cat.name && t.type === budgetType)
-        .reduce((sum, t) => sum + t.amount, 0);
-
-      // Saldo from previous month
-      const prevSaldo = budgetType === 'expense' 
-        ? prevTotalBudget - prevFact 
-        : prevFact - prevTotalBudget;
-
-      rolloverData[cat.name] = {
-        amount: Math.round(prevSaldo),
-        selected: prevSaldo !== 0 // auto select non-zero
-      };
-    });
-
-    setRolloverOptions(rolloverData);
-    setIsRolloverModalOpen(true);
-  };
-
-  // Apply Rollover to Current Period
-  const handleApplyRollover = async () => {
-    for (const [catName, config] of Object.entries(rolloverOptions) as [string, RolloverItem][]) {
-      if (config.selected) {
-        const existing = await db.budgets
-          .where({ period: activePeriodKey, category: catName })
-          .first();
-
-        if (existing && existing.id) {
-          await db.budgets.update(existing.id, {
-            carriedOverAmount: config.amount,
-            updatedAt: new Date().toISOString()
-          });
-        } else {
-          await db.budgets.add({
-            period: activePeriodKey,
-            category: catName,
-            type: budgetType,
-            plannedAmount: 0,
-            carriedOverAmount: config.amount,
-            reallocatedAmount: 0,
-            updatedAt: new Date().toISOString()
-          });
-        }
-      }
-    }
-
-    setIsRolloverModalOpen(false);
+    showStatusNotice(`Перераспределено ${amountNum.toLocaleString('ru-RU')} ₸`);
     loadData();
   };
 
@@ -735,61 +645,61 @@ export const BudgetTab: React.FC = () => {
     }
     const prevPeriodKey = `${y}-${String(m).padStart(2, '0')}`;
 
-    const prevBudgets = await db.budgets.where('period').equals(prevPeriodKey).toArray();
+    const prevBudgets = (await db.budgets.where('period').equals(prevPeriodKey).toArray()).filter(
+      b => b.type === budgetType
+    );
     if (prevBudgets.length === 0) {
-      alert(`В предыдущем месяце (${prevPeriodKey}) нет сохраненных плановых данных.`);
+      showStatusNotice(`В предыдущем месяце (${prevPeriodKey}) нет плановых данных`, 'error');
       return;
     }
 
-    if (confirm(`Скопировать плановые суммы из месяца ${prevPeriodKey}? Текущие базовые планы будут обновлены.`)) {
-      for (const item of prevBudgets) {
-        const existing = await db.budgets
-          .where({ period: activePeriodKey, category: item.category })
-          .first();
+    const currentBudgets = await db.budgets.where('period').equals(activePeriodKey).toArray();
+    for (const item of prevBudgets) {
+      const existing = currentBudgets.find(b => b.category === item.category && b.type === item.type);
 
-        if (existing && existing.id) {
-          await db.budgets.update(existing.id, {
-            plannedAmount: item.plannedAmount,
-            updatedAt: new Date().toISOString()
-          });
-        } else {
-          await db.budgets.add({
-            period: activePeriodKey,
-            category: item.category,
-            type: item.type,
-            plannedAmount: item.plannedAmount,
-            carriedOverAmount: 0,
-            reallocatedAmount: 0,
-            updatedAt: new Date().toISOString()
-          });
-        }
+      if (existing && existing.id) {
+        await db.budgets.update(existing.id, {
+          plannedAmount: item.plannedAmount,
+          updatedAt: new Date().toISOString()
+        });
+      } else {
+        await db.budgets.add({
+          period: activePeriodKey,
+          category: item.category,
+          type: item.type,
+          plannedAmount: item.plannedAmount,
+          carriedOverAmount: 0,
+          reallocatedAmount: 0,
+          updatedAt: new Date().toISOString()
+        });
       }
-      loadData();
     }
+    showStatusNotice(`Планы скопированы из месяца ${prevPeriodKey}`);
+    loadData();
   };
 
   // Delete reallocation record
   const handleDeleteReallocation = async (id?: number) => {
     if (!id) return;
-    if (confirm('Отменить это перераспределение?')) {
-      const item = await db.reallocations.get(id);
-      if (item) {
-        // Revert amounts
-        const fromItem = await db.budgets.where({ period: item.period, category: item.fromCategory }).first();
-        if (fromItem && fromItem.id) {
-          await db.budgets.update(fromItem.id, {
-            reallocatedAmount: (fromItem.reallocatedAmount || 0) + item.amount
-          });
-        }
-        const toItem = await db.budgets.where({ period: item.period, category: item.toCategory }).first();
-        if (toItem && toItem.id) {
-          await db.budgets.update(toItem.id, {
-            reallocatedAmount: (toItem.reallocatedAmount || 0) - item.amount
-          });
-        }
-        await db.reallocations.delete(id);
-        loadData();
+    const item = await db.reallocations.get(id);
+    if (item) {
+      const periodBudgets = await db.budgets.where('period').equals(item.period).toArray();
+      const fromItem = periodBudgets.find(b => b.category === item.fromCategory && b.type === budgetType)
+        || periodBudgets.find(b => b.category === item.fromCategory);
+      if (fromItem && fromItem.id) {
+        await db.budgets.update(fromItem.id, {
+          reallocatedAmount: (fromItem.reallocatedAmount || 0) + item.amount
+        });
       }
+      const toItem = periodBudgets.find(b => b.category === item.toCategory && b.type === budgetType)
+        || periodBudgets.find(b => b.category === item.toCategory);
+      if (toItem && toItem.id) {
+        await db.budgets.update(toItem.id, {
+          reallocatedAmount: (toItem.reallocatedAmount || 0) - item.amount
+        });
+      }
+      await db.reallocations.delete(id);
+      loadData();
     }
   };
 
@@ -804,7 +714,7 @@ export const BudgetTab: React.FC = () => {
               Бюджетирование и План-Факт
             </h2>
             <p className="text-xs text-gray-500 mt-0.5">
-              Управление лимитами, перенос остатков, контроль сальдо и своевременное перераспределение
+              Управление лимитами, каскадный анализ отклонений и перераспределение средств
             </p>
           </div>
 
@@ -904,23 +814,16 @@ export const BudgetTab: React.FC = () => {
           {/* Quick Management Buttons */}
           <div className="flex flex-wrap items-center gap-2">
             <button
-              onClick={openRolloverModal}
-              className="px-3 py-1.5 text-xs font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 rounded-xl transition-all flex items-center gap-1.5 active:scale-95"
-              title="Перенести остатки с прошлого периода"
-            >
-              <RefreshCw className="w-3.5 h-3.5 text-blue-600" />
-              <span>Перенос остатков</span>
-            </button>
-
-            <button
+              type="button"
               onClick={() => {
                 if (categoryBudgetStats.length > 0) {
                   setReallocateFrom(categoryBudgetStats[0].category);
                   setReallocateTo(categoryBudgetStats.length > 1 ? categoryBudgetStats[1].category : categoryBudgetStats[0].category);
                 }
+                setReallocError(null);
                 setIsReallocateModalOpen(true);
               }}
-              className="px-3 py-1.5 text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 rounded-xl transition-all flex items-center gap-1.5 active:scale-95"
+              className="px-3 py-1.5 text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 rounded-xl transition-all flex items-center gap-1.5 active:scale-95 whitespace-nowrap shrink-0"
               title="Перераспределить лимит между категориями"
             >
               <ArrowRightLeft className="w-3.5 h-3.5 text-indigo-600" />
@@ -962,6 +865,24 @@ export const BudgetTab: React.FC = () => {
           </div>
         </div>
 
+        {/* Status notice banner */}
+        {statusNotice && (
+          <div
+            className={`p-3 rounded-xl text-xs font-semibold flex items-center gap-2 border ${
+              statusNotice.type === 'error'
+                ? 'bg-rose-50 text-rose-700 border-rose-200'
+                : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+            }`}
+          >
+            {statusNotice.type === 'error' ? (
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+            )}
+            <span>{statusNotice.text}</span>
+          </div>
+        )}
+
         {/* Future Month Auto-Budget Banner */}
         {isFutureMonth && (
           <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-700">
@@ -978,7 +899,7 @@ export const BudgetTab: React.FC = () => {
       </div>
 
       {/* 2. OVERVIEW SUMMARY CARDS */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 tabular-nums">
         {/* Card 1: Итоговый бюджет */}
         <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 space-y-1">
           <span className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">
@@ -987,13 +908,8 @@ export const BudgetTab: React.FC = () => {
           <p className="text-xl font-bold text-gray-900">
             {grandTotalBudget.toLocaleString('ru-RU')} ₸
           </p>
-          <div className="text-[11px] text-gray-400 flex items-center gap-1 pt-0.5">
-            <span>Базовый: {totalPlanned.toLocaleString('ru-RU')} ₸</span>
-            {totalCarriedOver !== 0 && (
-              <span className={totalCarriedOver > 0 ? 'text-emerald-600 font-medium' : 'text-rose-600 font-medium'}>
-                • Перенос: {totalCarriedOver > 0 ? `+${totalCarriedOver}` : totalCarriedOver}
-              </span>
-            )}
+          <div className="text-[11px] text-gray-400 pt-0.5">
+            <span>Базовый план: {totalPlanned.toLocaleString('ru-RU')} ₸</span>
           </div>
         </div>
 
@@ -1011,35 +927,35 @@ export const BudgetTab: React.FC = () => {
           </div>
         </div>
 
-        {/* Card 3: Сальдо (Остаток лимита / Перерасход) */}
+        {/* Card 3: Отклонение (Факт - План) */}
         <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 space-y-1">
           <span className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">
-            {budgetType === 'expense' ? 'Сальдо (Остаток)' : 'Сальдо (Отклонение)'}
+            Отклонение (Факт − План)
           </span>
           <p className={`text-xl font-bold ${
-            grandTotalSaldo >= 0 ? 'text-emerald-600' : 'text-rose-600'
+            grandTotalFavorable ? 'text-emerald-600' : 'text-rose-600'
           }`}>
-            {grandTotalSaldo > 0 ? `+${grandTotalSaldo.toLocaleString('ru-RU')}` : `${grandTotalSaldo.toLocaleString('ru-RU')}`} ₸
+            {grandTotalDeviation > 0 ? `+${grandTotalDeviation.toLocaleString('ru-RU')}` : `${grandTotalDeviation.toLocaleString('ru-RU')}`} ₸
           </p>
           <div className="text-[11px] pt-0.5">
             {budgetType === 'expense' ? (
-              grandTotalSaldo >= 0 ? (
+              grandTotalFavorable ? (
                 <span className="text-emerald-600 font-medium flex items-center gap-1">
-                  <CheckCircle2 className="w-3 h-3" /> Доступный остаток средств
+                  <CheckCircle2 className="w-3 h-3" /> Экономия / в рамках плана
                 </span>
               ) : (
                 <span className="text-rose-600 font-medium flex items-center gap-1">
-                  <AlertTriangle className="w-3 h-3" /> Превышение лимита бюджета
+                  <AlertTriangle className="w-3 h-3" /> Перерасход сверх плана
                 </span>
               )
             ) : (
-              grandTotalSaldo >= 0 ? (
+              grandTotalFavorable ? (
                 <span className="text-emerald-600 font-medium flex items-center gap-1">
-                  <CheckCircle2 className="w-3 h-3" /> План доходов перевыполнен
+                  <CheckCircle2 className="w-3 h-3" /> План доходов выполнен
                 </span>
               ) : (
                 <span className="text-amber-600 font-medium flex items-center gap-1">
-                  <AlertCircle className="w-3 h-3" /> Доход ниже целевого плана
+                  <AlertCircle className="w-3 h-3" /> Ниже целевого плана
                 </span>
               )
             )}
@@ -1077,30 +993,30 @@ export const BudgetTab: React.FC = () => {
         </div>
       </div>
 
-      {/* 3. WATERFALL CHART: ФАКТОРНЫЙ АНАЛИЗ ОТКЛОНЕНИЙ (ПЛАН -> ФАКТ) */}
+      {/* 3. WATERFALL CHART (КАСКАДНЫЙ ГРАФИК): ПЛАН -> ФАКТОРЫ -> ФАКТ */}
       <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
               <BarChart3 className="w-5 h-5 text-blue-600" />
-              Waterfall Chart: факторы отклонения между бюджетом и фактом
+              Каскадный график (Waterfall): отклонения плана и факта
             </h3>
             <p className="text-xs text-gray-500 mt-0.5">
-              Показывает, какие категории сформировали разницу между планом и фактическим итогом за период
+              Пошаговый переход от планового бюджета к фактическому итогу за счёт категорий с отклонениями
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 tabular-nums">
             <span>План: <strong className="text-slate-900">{grandTotalBudget.toLocaleString('ru-RU')} ₸</strong></span>
-            <span aria-hidden="true">·</span>
+            <span aria-hidden="true">→</span>
             <span>Факт: <strong className="text-slate-900">{grandTotalFact.toLocaleString('ru-RU')} ₸</strong></span>
             <span aria-hidden="true">·</span>
             <span>
               Отклонение:{' '}
-              <strong className={grandTotalSaldo >= 0 ? 'text-emerald-700' : 'text-rose-700'}>
-                {grandTotalFact - grandTotalBudget > 0
-                  ? `+${(grandTotalFact - grandTotalBudget).toLocaleString('ru-RU')}`
-                  : (grandTotalFact - grandTotalBudget).toLocaleString('ru-RU')} ₸
+              <strong className={grandTotalFavorable ? 'text-emerald-700' : 'text-rose-700'}>
+                {grandTotalDeviation > 0
+                  ? `+${grandTotalDeviation.toLocaleString('ru-RU')}`
+                  : grandTotalDeviation.toLocaleString('ru-RU')} ₸
               </strong>
             </span>
           </div>
@@ -1108,27 +1024,33 @@ export const BudgetTab: React.FC = () => {
 
         {waterfallData.length === 0 ? (
           <div className="py-10 text-center text-gray-400 text-xs border border-dashed border-gray-200 rounded-xl">
-            Задайте плановые лимиты или добавьте операции за период, чтобы увидеть Waterfall-анализ отклонений
+            Задайте плановые лимиты или добавьте операции за период, чтобы увидеть каскадный график
           </div>
         ) : (
           <>
-            <div className="h-72 sm:h-80 w-full pt-2">
+            <div className="h-80 sm:h-96 w-full pt-2">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={waterfallData} margin={{ top: 24, right: 12, left: 4, bottom: 8 }}>
+                <BarChart
+                  data={waterfallData}
+                  margin={{ top: 28, right: 12, left: 4, bottom: 12 }}
+                  barCategoryGap="20%"
+                >
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                   <XAxis
                     dataKey="shortName"
-                    tick={{ fontSize: 11, fill: '#475569' }}
+                    tick={{ fontSize: 11, fill: '#334155', fontWeight: 500 }}
                     interval={0}
-                    angle={waterfallData.length > 6 ? -18 : 0}
+                    angle={waterfallData.length > 6 ? -20 : 0}
                     textAnchor={waterfallData.length > 6 ? 'end' : 'middle'}
-                    height={waterfallData.length > 6 ? 48 : 30}
+                    height={waterfallData.length > 6 ? 52 : 30}
                   />
                   <YAxis
                     tick={{ fontSize: 11, fill: '#64748b' }}
-                    tickFormatter={(val) => `${Math.round(val / 1000)}k`}
+                    domain={[0, (dataMax: number) => Math.max(1000, Math.ceil(dataMax * 1.16))]}
+                    tickFormatter={(val) => (val >= 1000 ? `${Math.round(val / 1000)}k` : `${val}`)}
                   />
                   <Tooltip
+                    cursor={{ fill: 'rgba(241, 245, 249, 0.55)' }}
                     content={({ active, payload }) => {
                       if (!active || !payload || payload.length === 0) return null;
                       const item = payload[0]?.payload;
@@ -1138,15 +1060,21 @@ export const BudgetTab: React.FC = () => {
                           ? `${item.delta.toLocaleString('ru-RU')} ₸`
                           : `${item.delta > 0 ? '+' : ''}${item.delta.toLocaleString('ru-RU')} ₸`;
                       return (
-                        <div className="bg-white border border-slate-200 rounded-xl shadow-lg p-3 text-xs space-y-1">
+                        <div className="bg-white border border-slate-200 rounded-xl shadow-lg p-3 text-xs space-y-1.5 tabular-nums">
                           <div className="font-bold text-slate-900">{item.name}</div>
                           <div className="text-slate-500">{item.meaning}</div>
-                          <div className="font-bold tabular-nums text-slate-900 pt-0.5">
-                            Вклад: {deltaText}
+                          {item.kind !== 'start' && item.kind !== 'end' && (
+                            <div className="text-[11px] text-slate-600 pt-0.5">
+                              План: {item.planned.toLocaleString('ru-RU')} ₸ · Факт: {item.fact.toLocaleString('ru-RU')} ₸
+                            </div>
+                          )}
+                          <div className="font-bold text-slate-900 pt-0.5 border-t border-slate-100">
+                            {item.kind === 'start' || item.kind === 'end' ? 'Итого:' : 'Отклонение:'}{' '}
+                            <span style={{ color: item.labelColor }}>{deltaText}</span>
                           </div>
                           {item.kind !== 'start' && item.kind !== 'end' && (
-                            <div className="text-[11px] text-slate-500 tabular-nums">
-                              Промежуточный итог: {item.runningEnd.toLocaleString('ru-RU')} ₸
+                            <div className="text-[11px] text-slate-500">
+                              Ступень каскада: {item.runningStart.toLocaleString('ru-RU')} → {item.runningEnd.toLocaleString('ru-RU')} ₸
                             </div>
                           )}
                         </div>
@@ -1154,22 +1082,97 @@ export const BudgetTab: React.FC = () => {
                     }}
                   />
                   <Bar dataKey="rangeBase" stackId="wf" fill="transparent" isAnimationActive={false} />
-                  <Bar dataKey="barValue" stackId="wf" radius={[4, 4, 4, 4]}>
-                    {waterfallData.map((entry, index) => (
-                      <Cell key={`wf-cell-${index}`} fill={entry.fill} />
-                    ))}
+                  <Bar
+                    dataKey="barValue"
+                    stackId="wf"
+                    isAnimationActive={false}
+                    shape={(props: any) => {
+                      const { x = 0, y = 0, width = 0, height = 0, payload } = props;
+                      if (!payload) return <g />;
+                      const safeH = Math.max(height, 3);
+                      const stub = Math.max(6, Math.round(width * 0.24));
+                      const entryY =
+                        payload.kind === 'increase'
+                          ? y + safeH
+                          : y;
+                      const exitY =
+                        payload.kind === 'start' || payload.kind === 'increase'
+                          ? y
+                          : y + safeH;
+
+                      return (
+                        <g>
+                          {/* Dashed left connector from previous step */}
+                          {payload.kind !== 'start' && (
+                            <line
+                              x1={x - stub}
+                              y1={entryY}
+                              x2={x}
+                              y2={entryY}
+                              stroke="#94a3b8"
+                              strokeWidth={1.25}
+                              strokeDasharray="3 3"
+                            />
+                          )}
+                          {/* Waterfall bar */}
+                          <rect
+                            x={x}
+                            y={y}
+                            width={width}
+                            height={safeH}
+                            rx={4}
+                            ry={4}
+                            fill={payload.fill}
+                          />
+                          {/* Dashed right connector to next step */}
+                          {payload.kind !== 'end' && (
+                            <line
+                              x1={x + width}
+                              y1={exitY}
+                              x2={x + width + stub}
+                              y2={exitY}
+                              stroke="#94a3b8"
+                              strokeWidth={1.25}
+                              strokeDasharray="3 3"
+                            />
+                          )}
+                        </g>
+                      );
+                    }}
+                  >
                     <LabelList
                       dataKey="delta"
-                      position="top"
-                      formatter={(val: any) => {
-                        const num = Number(val) || 0;
-                        if (Math.abs(num) >= 1000) {
-                          const k = Math.round(num / 100) / 10;
-                          return `${k > 0 ? '+' : ''}${k}k`;
+                      content={(props: any) => {
+                        const { x = 0, y = 0, width = 0, index } = props;
+                        const item = waterfallData[index];
+                        if (!item) return null;
+                        const num = item.delta;
+                        const abs = Math.abs(num);
+                        let formatted: string;
+                        if (abs >= 1000000) {
+                          formatted = `${(abs / 1000000).toFixed(1)}M`;
+                        } else if (abs >= 1000) {
+                          formatted = `${Math.round(abs / 100) / 10}k`;
+                        } else {
+                          formatted = `${Math.round(abs)}`;
                         }
-                        return `${num > 0 ? '+' : ''}${num}`;
+                        const prefix =
+                          item.kind === 'start' || item.kind === 'end'
+                            ? (num < 0 ? '-' : '')
+                            : (num >= 0 ? '+' : '-');
+                        return (
+                          <text
+                            x={Number(x) + Number(width) / 2}
+                            y={Number(y) - 7}
+                            textAnchor="middle"
+                            fill={item.labelColor}
+                            fontSize={10.5}
+                            fontWeight={700}
+                          >
+                            {`${prefix}${formatted}`}
+                          </text>
+                        );
                       }}
-                      style={{ fontSize: '10px', fontWeight: 700, fill: '#334155' }}
                     />
                   </Bar>
                 </BarChart>
@@ -1180,7 +1183,7 @@ export const BudgetTab: React.FC = () => {
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 pt-2 border-t border-slate-100">
               <div className="flex flex-wrap items-center gap-4">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-xs bg-blue-500 inline-block" /> План
+                  <span className="w-2.5 h-2.5 rounded-xs bg-blue-600 inline-block" /> План
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-xs bg-rose-500 inline-block" />{' '}
@@ -1195,165 +1198,144 @@ export const BudgetTab: React.FC = () => {
                 </span>
               </div>
               <span className="text-[11px] text-slate-400">
-                Категории с ненулевым отклонением упорядочены по вкладу
+                Пунктир соединяет ступени перехода от плана к факту
               </span>
             </div>
           </>
         )}
       </div>
 
-      {/* 4. PLAN-FACT TABLE WITH "TRAFFIC LIGHT" & SALDO */}
-      <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {/* 4. PLAN-FACT TABLE (ОТКЛОНЕНИЕ, БЕЗ СВЕТОФОРА, ПО УБЫВАНИЮ, В ШИРИНУ ЭКРАНА) */}
+      <div className="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-gray-100 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
               <Calendar className="w-5 h-5 text-blue-600" />
-              Таблица План-Факт и Сальдо по категориям
+              Таблица План-Факт по категориям
             </h3>
-            <p className="text-xs sm:text-sm text-gray-500">
-              Цветовая индикация «Светофор», сравнение плана с фактом и текущее сальдо
+            <p className="text-xs text-gray-500">
+              Сортировка по убыванию · План, Факт и Отклонение
             </p>
           </div>
 
-          <div className="text-xs text-gray-400">
-            Всего категорий: {categoryBudgetStats.length}
+          <div className="text-xs text-gray-400 tabular-nums">
+            Категорий: {categoryBudgetStats.length}
           </div>
         </div>
 
-        {/* Responsive Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm sm:text-base border-collapse">
+        {/* Full-width compact responsive table (fits screen width without horizontal overflow) */}
+        <div className="w-full overflow-hidden">
+          <table className="w-full table-fixed text-left text-xs sm:text-sm border-collapse tabular-nums">
             <thead>
-              <tr className="border-b-2 border-gray-200 text-gray-700 font-bold uppercase tracking-wider text-xs sm:text-sm bg-gray-50/80">
-                <th className="py-4 px-4">Категория</th>
-                <th className="py-4 px-4 font-bold text-gray-900">План</th>
-                <th className="py-4 px-4 font-bold text-gray-900">Факт</th>
-                <th className="py-4 px-4 font-bold">Сальдо (Остаток)</th>
-                <th className="py-4 px-4 text-center">Светофор</th>
-                <th className="py-4 px-4 text-right">Действия</th>
+              <tr className="border-b-2 border-gray-200 text-gray-700 font-bold text-[11px] sm:text-xs bg-gray-50/80">
+                <th className="py-3 px-1.5 sm:px-3 w-[31%]">Категория</th>
+                <th className="py-3 px-1.5 sm:px-3 text-right w-[20%]">План</th>
+                <th className="py-3 px-1.5 sm:px-3 text-right w-[20%]">Факт</th>
+                <th className="py-3 px-1.5 sm:px-3 text-right w-[19%]">Отклонение</th>
+                <th className="py-3 px-1 sm:px-2 text-right w-[10%]"></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {categoryBudgetStats.map(item => {
-                const isOverBudget = item.saldo < 0;
-
-                return (
-                  <tr key={item.category} className="hover:bg-slate-50/80 transition-colors group">
-                    {/* Category */}
-                    <td className="py-4 px-4">
-                      <div className="flex items-center gap-3">
-                        <span
-                          className="w-3.5 h-3.5 rounded-full flex-shrink-0 shadow-xs"
-                          style={{ backgroundColor: item.color }}
-                        />
-                        <span className="font-bold text-gray-900 text-base sm:text-lg">
-                          {item.category}
-                        </span>
-                      </div>
-                    </td>
-
-                    {/* Plan */}
-                    <td className="py-4 px-4 font-bold text-gray-900 text-base sm:text-lg">
-                      {item.totalBudget > 0 ? (
-                        <span>{item.totalBudget.toLocaleString('ru-RU')} ₸</span>
-                      ) : (
-                        <span className="text-gray-400 font-normal italic text-sm">не задан</span>
-                      )}
-                    </td>
-
-                    {/* Fact */}
-                    <td className={`py-4 px-4 font-extrabold text-base sm:text-lg ${
-                      budgetType === 'expense' ? 'text-rose-600' : 'text-emerald-600'
-                    }`}>
-                      {item.fact.toLocaleString('ru-RU')} ₸
-                    </td>
-
-                    {/* Saldo */}
-                    <td className="py-4 px-4">
-                      <span className={`font-bold px-3 py-1.5 rounded-xl inline-block text-sm sm:text-base ${
-                        item.saldo >= 0
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : 'bg-rose-50 text-rose-700 border border-rose-200'
-                      }`}>
-                        {item.saldo > 0 ? `+${item.saldo.toLocaleString('ru-RU')}` : item.saldo.toLocaleString('ru-RU')} ₸
+              {categoryBudgetStats.map(item => (
+                <tr key={item.category} className="hover:bg-slate-50/80 transition-colors">
+                  {/* Category */}
+                  <td className="py-3 px-1.5 sm:px-3">
+                    <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: item.color }}
+                      />
+                      <span className="font-semibold text-gray-900 text-xs sm:text-sm truncate" title={item.category}>
+                        {item.category}
                       </span>
-                    </td>
+                    </div>
+                  </td>
 
-                    {/* Traffic Light Indicator */}
-                    <td className="py-4 px-4 text-center">
-                      <div className="flex items-center justify-center">
-                        {item.trafficColor === 'green' && (
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs sm:text-sm font-bold bg-emerald-100 text-emerald-800" title="В пределах нормы">
-                            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                            Норма
-                          </span>
-                        )}
-                        {item.trafficColor === 'yellow' && (
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs sm:text-sm font-bold bg-amber-100 text-amber-800" title="Внимание: израсходовано более 80%">
-                            <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-                            Внимание
-                          </span>
-                        )}
-                        {item.trafficColor === 'red' && (
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs sm:text-sm font-bold bg-rose-100 text-rose-800" title="Превышение бюджета!">
-                            <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
-                            Перерасход
-                          </span>
-                        )}
-                      </div>
-                    </td>
+                  {/* Plan */}
+                  <td className="py-3 px-1.5 sm:px-3 text-right font-semibold text-gray-800 whitespace-nowrap">
+                    {item.totalBudget > 0 ? (
+                      <span>{item.totalBudget.toLocaleString('ru-RU')} ₸</span>
+                    ) : (
+                      <span className="text-gray-400 font-normal">—</span>
+                    )}
+                  </td>
 
-                    {/* Actions */}
-                    <td className="py-4 px-4 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          onClick={() => openEditModal(item.category, item.planned, item.carriedOver)}
-                          className="p-2 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-colors"
-                          title="Настроить план"
-                        >
-                          <Edit2 className="w-4.5 h-4.5" />
-                        </button>
-                        <button
-                          onClick={() => {
-                            setReallocateFrom(item.category);
-                            const other = currentCategories.find(c => c.name !== item.category);
-                            if (other) setReallocateTo(other.name);
-                            setIsReallocateModalOpen(true);
-                          }}
-                          className="p-2 text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-xl transition-colors"
-                          title="Перераспределить из этой категории"
-                        >
-                          <ArrowRightLeft className="w-4.5 h-4.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
+                  {/* Fact */}
+                  <td className={`py-3 px-1.5 sm:px-3 text-right font-bold whitespace-nowrap ${
+                    budgetType === 'expense' ? 'text-rose-600' : 'text-emerald-600'
+                  }`}>
+                    {item.fact.toLocaleString('ru-RU')} ₸
+                  </td>
+
+                  {/* Deviation (Факт - План) */}
+                  <td className={`py-3 px-1.5 sm:px-3 text-right font-bold whitespace-nowrap ${
+                    item.deviation === 0
+                      ? 'text-slate-500'
+                      : item.isFavorable
+                      ? 'text-emerald-700'
+                      : 'text-rose-700'
+                  }`}>
+                    {item.deviation > 0
+                      ? `+${item.deviation.toLocaleString('ru-RU')}`
+                      : item.deviation.toLocaleString('ru-RU')}{' '}
+                    ₸
+                  </td>
+
+                  {/* Actions */}
+                  <td className="py-2.5 px-1 sm:px-2 text-right">
+                    <div className="flex items-center justify-end gap-0.5 sm:gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(item.category, item.planned)}
+                        className="p-1.5 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                        title="Настроить план"
+                      >
+                        <Edit2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReallocateFrom(item.category);
+                          const other = currentCategories.find(c => c.name !== item.category);
+                          if (other) setReallocateTo(other.name);
+                          setReallocError(null);
+                          setIsReallocateModalOpen(true);
+                        }}
+                        className="hidden sm:inline-flex p-1.5 text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
+                        title="Перераспределить из этой категории"
+                      >
+                        <ArrowRightLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
             </tbody>
             {categoryBudgetStats.length > 0 && (
               <tfoot className="bg-slate-50/90 border-t-2 border-slate-200">
-                <tr className="font-bold text-gray-900 text-base sm:text-lg">
-                  <td className="py-4 px-4">Итого</td>
-                  <td className="py-4 px-4">{grandTotalBudget.toLocaleString('ru-RU')} ₸</td>
-                  <td className={`py-4 px-4 ${budgetType === 'expense' ? 'text-rose-600' : 'text-emerald-600'}`}>
+                <tr className="font-bold text-gray-900 text-xs sm:text-sm">
+                  <td className="py-3 px-1.5 sm:px-3">Итого</td>
+                  <td className="py-3 px-1.5 sm:px-3 text-right whitespace-nowrap">
+                    {grandTotalBudget.toLocaleString('ru-RU')} ₸
+                  </td>
+                  <td className={`py-3 px-1.5 sm:px-3 text-right whitespace-nowrap ${
+                    budgetType === 'expense' ? 'text-rose-600' : 'text-emerald-600'
+                  }`}>
                     {grandTotalFact.toLocaleString('ru-RU')} ₸
                   </td>
-                  <td className="py-4 px-4">
-                    <span className={`font-bold px-3 py-1.5 rounded-xl inline-block text-sm sm:text-base ${
-                      grandTotalSaldo >= 0
-                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                        : 'bg-rose-50 text-rose-700 border border-rose-200'
-                    }`}>
-                      {grandTotalSaldo > 0 ? `+${grandTotalSaldo.toLocaleString('ru-RU')}` : grandTotalSaldo.toLocaleString('ru-RU')} ₸
-                    </span>
+                  <td className={`py-3 px-1.5 sm:px-3 text-right whitespace-nowrap ${
+                    grandTotalDeviation === 0
+                      ? 'text-slate-600'
+                      : grandTotalFavorable
+                      ? 'text-emerald-700'
+                      : 'text-rose-700'
+                  }`}>
+                    {grandTotalDeviation > 0
+                      ? `+${grandTotalDeviation.toLocaleString('ru-RU')}`
+                      : grandTotalDeviation.toLocaleString('ru-RU')}{' '}
+                    ₸
                   </td>
-                  <td className="py-4 px-4 text-center">
-                    <span className="text-xs sm:text-sm font-semibold text-gray-500">
-                      {grandTotalPercent.toFixed(0)}% исп.
-                    </span>
-                  </td>
-                  <td className="py-4 px-4"></td>
+                  <td className="py-3 px-1 sm:px-2"></td>
                 </tr>
               </tfoot>
             )}
@@ -1378,7 +1360,7 @@ export const BudgetTab: React.FC = () => {
               </button>
             </div>
 
-            <form onSubmit={handleSaveBudgetItem} className="space-y-4">
+            <form onSubmit={handleSaveBudgetItem} noValidate className="space-y-4">
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="block text-xs font-semibold text-gray-700">
@@ -1399,31 +1381,13 @@ export const BudgetTab: React.FC = () => {
                   })()}
                 </div>
                 <input
-                  type="number"
-                  step="100"
-                  placeholder="0.00"
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="0"
                   value={editingPlanAmount}
                   onChange={e => setEditingPlanAmount(e.target.value)}
-                  className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 font-bold text-gray-900"
-                  required
+                  className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 font-bold text-gray-900 tabular-nums"
                 />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  Перенесенный остаток с прошлого периода (₸)
-                </label>
-                <input
-                  type="number"
-                  step="10"
-                  placeholder="0.00"
-                  value={editingCarriedOver}
-                  onChange={e => setEditingCarriedOver(e.target.value)}
-                  className="w-full px-3.5 py-2 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 text-gray-800 text-sm"
-                />
-                <p className="text-[11px] text-gray-400 mt-1">
-                  Положительное число — неизрасходованная экономия; отрицательное — долг/перерасход.
-                </p>
               </div>
 
               <div className="flex justify-end gap-2 pt-2">
@@ -1457,7 +1421,7 @@ export const BudgetTab: React.FC = () => {
                   Перераспределение бюджета
                 </h3>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  Перенесите доступный остаток (сальдо) из одной категории в другую
+                  Перенесите часть лимита из одной категории в другую
                 </p>
               </div>
               <button
@@ -1468,7 +1432,13 @@ export const BudgetTab: React.FC = () => {
               </button>
             </div>
 
-            <form onSubmit={handleReallocateSubmit} className="space-y-4">
+            <form onSubmit={handleReallocateSubmit} noValidate className="space-y-4">
+              {reallocError && (
+                <div className="p-3 bg-rose-50 text-rose-700 border border-rose-200 rounded-xl text-xs font-semibold">
+                  {reallocError}
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {/* From Category */}
                 <div>
@@ -1483,7 +1453,7 @@ export const BudgetTab: React.FC = () => {
                   >
                     {categoryBudgetStats.map(s => (
                       <option key={s.category} value={s.category}>
-                        {s.category} (Сальдо: {s.saldo > 0 ? `+${s.saldo}` : s.saldo} ₸)
+                        {s.category} (Откл.: {s.deviation > 0 ? `+${s.deviation}` : s.deviation} ₸)
                       </option>
                     ))}
                   </select>
@@ -1502,7 +1472,7 @@ export const BudgetTab: React.FC = () => {
                   >
                     {categoryBudgetStats.map(s => (
                       <option key={s.category} value={s.category}>
-                        {s.category} (Сальдо: {s.saldo > 0 ? `+${s.saldo}` : s.saldo} ₸)
+                        {s.category} (Откл.: {s.deviation > 0 ? `+${s.deviation}` : s.deviation} ₸)
                       </option>
                     ))}
                   </select>
@@ -1515,13 +1485,15 @@ export const BudgetTab: React.FC = () => {
                   Сумма перераспределения (₸)
                 </label>
                 <input
-                  type="number"
-                  step="100"
-                  placeholder="0.00"
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="0"
                   value={reallocateAmount}
-                  onChange={e => setReallocateAmount(e.target.value)}
-                  className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500 font-bold text-gray-900"
-                  required
+                  onChange={e => {
+                    setReallocateAmount(e.target.value);
+                    if (reallocError) setReallocError(null);
+                  }}
+                  className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500 font-bold text-gray-900 tabular-nums"
                 />
               </div>
 
@@ -1556,110 +1528,6 @@ export const BudgetTab: React.FC = () => {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
-
-      {/* 7. MODAL: ROLLOVER (ПЕРЕНОС ОСТАТКОВ С ПРОШЛОГО МЕСЯЦА) */}
-      {isRolloverModalOpen && (
-        <div className="fixed inset-0 bg-black/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-lg rounded-2xl shadow-xl border border-gray-100 p-6 space-y-4 animate-fade-in max-h-[90vh] flex flex-col">
-            <div className="flex items-center justify-between border-b border-gray-100 pb-3 flex-shrink-0">
-              <div>
-                <h3 className="font-bold text-gray-900 flex items-center gap-2">
-                  <RefreshCw className="w-5 h-5 text-blue-600" />
-                  Перенос остатков с предыдущего периода
-                </h3>
-                <p className="text-xs text-gray-500 mt-0.5">
-                  Фактическое сальдо из прошлого месяца переносится в лимит текущего периода
-                </p>
-              </div>
-              <button
-                onClick={() => setIsRolloverModalOpen(false)}
-                className="text-gray-400 hover:text-gray-600"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="overflow-y-auto flex-1 space-y-2 pr-1">
-              {Object.keys(rolloverOptions).length === 0 ? (
-                <p className="text-xs text-gray-400 text-center py-6">
-                  Нет данных для переноса из предыдущего месяца
-                </p>
-              ) : (
-                (Object.entries(rolloverOptions) as [string, RolloverItem][]).map(([catName, data]) => (
-                  <label
-                    key={catName}
-                    className={`flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer ${
-                      data.selected
-                        ? 'border-blue-300 bg-blue-50/50'
-                        : 'border-gray-200 bg-white hover:border-gray-300'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <input
-                        type="checkbox"
-                        checked={data.selected}
-                        onChange={e => {
-                          setRolloverOptions({
-                            ...rolloverOptions,
-                            [catName]: { ...data, selected: e.target.checked }
-                          });
-                        }}
-                        className="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
-                      />
-                      <span className="font-semibold text-gray-900 text-xs sm:text-sm">
-                        {catName}
-                      </span>
-                    </div>
-
-                    <span className={`text-xs font-bold px-2 py-0.5 rounded-md ${
-                      data.amount >= 0
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : 'bg-rose-100 text-rose-800'
-                    }`}>
-                      {data.amount > 0 ? `+${data.amount.toLocaleString('ru-RU')}` : data.amount.toLocaleString('ru-RU')} ₸
-                    </span>
-                  </label>
-                ))
-              )}
-
-            </div>
-
-            <div className="flex items-center justify-between pt-3 border-t border-gray-100 flex-shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  const updated: typeof rolloverOptions = {};
-                  Object.keys(rolloverOptions).forEach(k => {
-                    updated[k] = { ...rolloverOptions[k], selected: true };
-                  });
-                  setRolloverOptions(updated);
-                }}
-                className="text-xs text-blue-600 hover:underline font-semibold"
-              >
-                Выбрать все
-              </button>
-
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsRolloverModalOpen(false)}
-                  className="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-xl"
-                >
-                  Отмена
-                </button>
-                <button
-                  type="button"
-                  onClick={handleApplyRollover}
-                  className="px-5 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-md flex items-center gap-1.5"
-                >
-                  <Check className="w-4 h-4" />
-                  Применить перенос
-                </button>
-              </div>
-            </div>
           </div>
         </div>
       )}

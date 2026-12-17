@@ -42,23 +42,21 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
   onClose,
   onSaved
 }) => {
-  if (!isOpen || !transaction) return null;
-
-  const [type, setType] = useState<'expense' | 'income'>(transaction.type || 'expense');
-  const [amount, setAmount] = useState<string>(transaction.amount.toString());
-  const [category, setCategory] = useState<string>(transaction.category);
-  const [method, setMethod] = useState<string>(transaction.method);
-  const [date, setDate] = useState<string>(transaction.date);
-  const [note, setNote] = useState<string>(transaction.note || '');
+  const [type, setType] = useState<'expense' | 'income'>(transaction?.type || 'expense');
+  const [amount, setAmount] = useState<string>(transaction ? transaction.amount.toString() : '');
+  const [category, setCategory] = useState<string>(transaction?.category || '');
+  const [method, setMethod] = useState<string>(transaction?.method || '');
+  const [date, setDate] = useState<string>(transaction?.date || '');
+  const [note, setNote] = useState<string>(transaction?.note || '');
 
   // Категория расхода: базовые / рост / утечки
-  const [expenseRole, setExpenseRole] = useState<ExpenseRole>(transaction.expenseRole || 'basic');
+  const [expenseRole, setExpenseRole] = useState<ExpenseRole>(transaction?.expenseRole || 'basic');
 
   // Income attribute
-  const [incomeFrequency, setIncomeFrequency] = useState<IncomeFrequency>(transaction.incomeFrequency || 'regular');
+  const [incomeFrequency, setIncomeFrequency] = useState<IncomeFrequency>(transaction?.incomeFrequency || 'regular');
 
   // Receipt / Photo attachment
-  const [receiptImage, setReceiptImage] = useState<string | undefined>(transaction.receiptImage);
+  const [receiptImage, setReceiptImage] = useState<string | undefined>(transaction?.receiptImage);
   const [previewReceiptTx, setPreviewReceiptTx] = useState<Transaction | null>(null);
 
   const [error, setError] = useState<string | null>(null);
@@ -160,6 +158,8 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
       });
   }, [categories, type]);
 
+  if (!isOpen || !transaction) return null;
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
       <div 
@@ -229,7 +229,7 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
               </label>
               <input
                 type="number"
-                step="0.01"
+                step="any"
                 min="0"
                 value={amount}
                 onChange={e => setAmount(e.target.value)}

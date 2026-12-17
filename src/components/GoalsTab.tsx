@@ -43,6 +43,12 @@ function getCurrentMonthStr(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 }
 
+function parseAmountInput(raw: string): number {
+  const normalized = (raw || '').replace(/\s+/g, '').replace(',', '.');
+  const num = Number(normalized);
+  return Number.isFinite(num) ? num : NaN;
+}
+
 function addMonths(monthStr: string, offset: number): string {
   const [yStr, mStr] = monthStr.split('-');
   let y = parseInt(yStr, 10) || new Date().getFullYear();
@@ -275,8 +281,10 @@ export const GoalsTab: React.FC = () => {
 
   // Live preview in Add/Edit Modal
   const modalPreview = useMemo(() => {
-    const target = parseFloat(formTargetAmount) || 0;
-    const current = parseFloat(formCurrentAmount) || 0;
+    const parsedTarget = parseAmountInput(formTargetAmount);
+    const parsedCurrent = parseAmountInput(formCurrentAmount);
+    const target = Number.isNaN(parsedTarget) ? 0 : parsedTarget;
+    const current = Number.isNaN(parsedCurrent) ? 0 : parsedCurrent;
     const remaining = Math.max(0, target - current);
     const months = getMonthRangeInclusive(formStartDate, formTargetDate);
     const count = Math.max(1, months.length);
@@ -315,8 +323,8 @@ export const GoalsTab: React.FC = () => {
     setFormError(null);
 
     const title = formTitle.trim();
-    const target = parseFloat(formTargetAmount);
-    const current = parseFloat(formCurrentAmount) || 0;
+    const target = parseAmountInput(formTargetAmount);
+    const parsedCurrent = formCurrentAmount.trim() === '' ? 0 : parseAmountInput(formCurrentAmount);
 
     if (!title) {
       setFormError('Введите название цели');
@@ -326,10 +334,11 @@ export const GoalsTab: React.FC = () => {
       setFormError('Бюджет цели должен быть больше 0');
       return;
     }
-    if (current < 0) {
-      setFormError('Накопленная сумма не может быть отрицательной');
+    if (isNaN(parsedCurrent) || parsedCurrent < 0) {
+      setFormError('Накопленная сумма должна быть неотрицательным числом');
       return;
     }
+    const current = parsedCurrent;
     if (!formStartDate || !formTargetDate || formTargetDate < formStartDate) {
       setFormError('Срок достижения должен быть не раньше даты начала');
       return;
@@ -378,7 +387,7 @@ export const GoalsTab: React.FC = () => {
   const handleSaveContribution = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!contribGoal || !contribGoal.id) return;
-    const amt = parseFloat(contribAmount);
+    const amt = parseAmountInput(contribAmount);
     if (isNaN(amt) || amt <= 0) {
       setContribError('Введите корректную положительную сумму пополнения');
       return;
@@ -859,7 +868,7 @@ export const GoalsTab: React.FC = () => {
               </button>
             </div>
 
-            <form onSubmit={handleSaveGoal} className="space-y-4">
+            <form onSubmit={handleSaveGoal} noValidate className="space-y-4">
               {formError && (
                 <div className="p-3 bg-rose-50 text-rose-700 border border-rose-200 rounded-xl text-xs font-semibold">
                   {formError}
@@ -874,9 +883,11 @@ export const GoalsTab: React.FC = () => {
                   type="text"
                   placeholder="Например: Подушка безопасности, Отпуск, Автомобиль"
                   value={formTitle}
-                  onChange={e => setFormTitle(e.target.value)}
+                  onChange={e => {
+                    setFormTitle(e.target.value);
+                    if (formError) setFormError(null);
+                  }}
                   className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500"
-                  required
                 />
               </div>
 
@@ -886,14 +897,15 @@ export const GoalsTab: React.FC = () => {
                     Бюджет цели (₸) *
                   </label>
                   <input
-                    type="number"
-                    min="1"
-                    step="100"
+                    type="text"
+                    inputMode="decimal"
                     placeholder="1 000 000"
                     value={formTargetAmount}
-                    onChange={e => setFormTargetAmount(e.target.value)}
+                    onChange={e => {
+                      setFormTargetAmount(e.target.value);
+                      if (formError) setFormError(null);
+                    }}
                     className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-sm font-bold focus:ring-2 focus:ring-blue-500 tabular-nums"
-                    required
                   />
                 </div>
 
@@ -902,12 +914,14 @@ export const GoalsTab: React.FC = () => {
                     Уже накоплено (₸)
                   </label>
                   <input
-                    type="number"
-                    min="0"
-                    step="100"
+                    type="text"
+                    inputMode="decimal"
                     placeholder="0"
                     value={formCurrentAmount}
-                    onChange={e => setFormCurrentAmount(e.target.value)}
+                    onChange={e => {
+                      setFormCurrentAmount(e.target.value);
+                      if (formError) setFormError(null);
+                    }}
                     className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-blue-500 tabular-nums"
                   />
                 </div>
@@ -1045,7 +1059,7 @@ export const GoalsTab: React.FC = () => {
               </button>
             </div>
 
-            <form onSubmit={handleSaveContribution} className="space-y-4">
+            <form onSubmit={handleSaveContribution} noValidate className="space-y-4">
               {contribError && (
                 <div className="p-3 bg-rose-50 text-rose-700 border border-rose-200 rounded-xl text-xs font-semibold">
                   {contribError}
@@ -1066,14 +1080,15 @@ export const GoalsTab: React.FC = () => {
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">Сумма пополнения (₸) *</label>
                 <input
-                  type="number"
-                  min="1"
-                  step="100"
+                  type="text"
+                  inputMode="decimal"
                   placeholder="50 000"
                   value={contribAmount}
-                  onChange={e => setContribAmount(e.target.value)}
+                  onChange={e => {
+                    setContribAmount(e.target.value);
+                    if (contribError) setContribError(null);
+                  }}
                   className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-sm font-bold tabular-nums"
-                  required
                 />
               </div>
 
