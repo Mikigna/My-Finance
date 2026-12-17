@@ -5,7 +5,6 @@ import type {
   Category, 
   PaymentMethod, 
   ExpenseRole, 
-  BudgetDestination, 
   IncomeFrequency 
 } from '../types';
 import { 
@@ -15,23 +14,16 @@ import {
   CreditCard, 
   Tag, 
   FileText, 
-  Target, 
-  Sparkles, 
   Repeat, 
   Zap, 
-  CheckCircle2, 
   AlertCircle,
   Pencil,
   ShieldCheck,
   Rocket,
-  Flame,
-  PiggyBank,
-  CalendarRange,
-  Clock
+  Flame
 } from 'lucide-react';
 import { ReceiptUpload } from './ReceiptUpload';
 import { ReceiptViewerModal } from './ReceiptViewerModal';
-import { syncExpenseToBudget } from '../utils/budgetDestinationSync';
 
 interface EditTransactionModalProps {
   transaction: Transaction | null;
@@ -61,7 +53,6 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
 
   // Категория расхода: базовые / рост / утечки
   const [expenseRole, setExpenseRole] = useState<ExpenseRole>(transaction.expenseRole || 'basic');
-  const [budgetDestination, setBudgetDestination] = useState<BudgetDestination>(transaction.budgetDestination || 'none');
 
   // Income attribute
   const [incomeFrequency, setIncomeFrequency] = useState<IncomeFrequency>(transaction.incomeFrequency || 'regular');
@@ -83,7 +74,6 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
       setDate(transaction.date);
       setNote(transaction.note || '');
       setExpenseRole(transaction.expenseRole || 'basic');
-      setBudgetDestination(transaction.budgetDestination || 'none');
       setIncomeFrequency(transaction.incomeFrequency || 'regular');
       setReceiptImage(transaction.receiptImage);
       setError(null);
@@ -138,7 +128,6 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
         ...(type === 'expense'
           ? {
               expenseRole,
-              budgetDestination,
               incomeFrequency: undefined
             }
           : {
@@ -149,20 +138,6 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
       };
 
       await db.expenses.update(transaction.id, updatedData);
-
-      // Если выбрано добавление в планы будущих периодов
-      if (type === 'expense' && budgetDestination && budgetDestination !== 'none' && budgetDestination !== transaction.budgetDestination) {
-        try {
-          await syncExpenseToBudget({
-            amount: numAmount,
-            category: category.trim(),
-            date,
-            destination: budgetDestination
-          });
-        } catch (syncErr) {
-          console.error('Ошибка синхронизации с бюджетом:', syncErr);
-        }
-      }
 
       onSaved();
       onClose();
@@ -382,90 +357,6 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
                   >
                     <Flame className="w-3.5 h-3.5" />
                     Утечки (лишнее/спонтанное)
-                  </button>
-                </div>
-              </div>
-
-              {/* 2. Добавление статьи в планы будущих периодов */}
-              <div className="pt-2 border-t border-slate-200/60">
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-semibold text-slate-700">
-                    Добавить статью расхода в план будущих периодов:
-                  </label>
-                  {budgetDestination !== 'none' && (
-                    <button
-                      type="button"
-                      onClick={() => setBudgetDestination('none')}
-                      className="text-[11px] text-gray-500 hover:text-rose-600 underline"
-                    >
-                      Не добавлять в планы
-                    </button>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setBudgetDestination(budgetDestination === 'monthly' ? 'none' : 'monthly')}
-                    className={`p-2.5 rounded-xl text-left border transition-all flex items-center gap-2 ${
-                      budgetDestination === 'monthly'
-                        ? 'bg-blue-50 text-blue-900 border-blue-400 font-bold ring-1 ring-blue-400'
-                        : 'bg-white text-slate-700 border-slate-200 hover:border-blue-200'
-                    }`}
-                  >
-                    <Calendar className="w-4 h-4 text-blue-600 flex-shrink-0" />
-                    <div>
-                      <div className="font-bold">Ежемесячный бюджет</div>
-                      <div className="text-[10px] text-gray-500 font-normal">В план каждого будущего месяца</div>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setBudgetDestination(budgetDestination === 'next_month' ? 'none' : 'next_month')}
-                    className={`p-2.5 rounded-xl text-left border transition-all flex items-center gap-2 ${
-                      budgetDestination === 'next_month'
-                        ? 'bg-indigo-50 text-indigo-900 border-indigo-400 font-bold ring-1 ring-indigo-400'
-                        : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-200'
-                    }`}
-                  >
-                    <Clock className="w-4 h-4 text-indigo-600 flex-shrink-0" />
-                    <div>
-                      <div className="font-bold">Бюджет след. месяца</div>
-                      <div className="text-[10px] text-gray-500 font-normal">В план на +1 месяц</div>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setBudgetDestination(budgetDestination === 'next_year' ? 'none' : 'next_year')}
-                    className={`p-2.5 rounded-xl text-left border transition-all flex items-center gap-2 ${
-                      budgetDestination === 'next_year'
-                        ? 'bg-purple-50 text-purple-900 border-purple-400 font-bold ring-1 ring-purple-400'
-                        : 'bg-white text-slate-700 border-slate-200 hover:border-purple-200'
-                    }`}
-                  >
-                    <CalendarRange className="w-4 h-4 text-purple-600 flex-shrink-0" />
-                    <div>
-                      <div className="font-bold">Бюджет месяца в след. году</div>
-                      <div className="text-[10px] text-gray-500 font-normal">В план на этот месяц +1 год</div>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setBudgetDestination(budgetDestination === 'reserve' ? 'none' : 'reserve')}
-                    className={`p-2.5 rounded-xl text-left border transition-all flex items-center gap-2 ${
-                      budgetDestination === 'reserve'
-                        ? 'bg-amber-50 text-amber-900 border-amber-400 font-bold ring-1 ring-amber-400'
-                        : 'bg-white text-slate-700 border-slate-200 hover:border-amber-200'
-                    }`}
-                  >
-                    <PiggyBank className="w-4 h-4 text-amber-600 flex-shrink-0" />
-                    <div>
-                      <div className="font-bold">Создать резерв</div>
-                      <div className="text-[10px] text-gray-500 font-normal">Сумма делится на 12 частей</div>
-                    </div>
                   </button>
                 </div>
               </div>

@@ -10,13 +10,11 @@ import {
   TrendingDown,
   SlidersHorizontal,
   ShieldCheck,
-  Zap,
-  Target,
-  Sparkles,
-  Layers,
   ArrowUpRight,
   ArrowDownRight,
-  Filter
+  Rocket,
+  Flame,
+  Coins
 } from 'lucide-react';
 import {
   PieChart,
@@ -32,14 +30,12 @@ import {
   Legend,
   LineChart,
   Line,
-  ComposedChart,
-  Area
+  ComposedChart
 } from 'recharts';
-import { Rocket, Flame, PiggyBank, CalendarRange, Clock } from 'lucide-react';
 
 const COLOR_PALETTE = [
-  '#ef4444', '#3b82f6', '#10b981', '#8b5cf6', '#ec4899', 
-  '#f59e0b', '#06b6d4', '#64748b', '#84cc16', '#6366f1'
+  '#2563eb', '#ef4444', '#10b981', '#f59e0b', '#8b5cf6',
+  '#06b6d4', '#ec4899', '#84cc16', '#6366f1', '#64748b'
 ];
 
 export const ReportsTab: React.FC = () => {
@@ -54,34 +50,85 @@ export const ReportsTab: React.FC = () => {
   const [startDate, setStartDate] = useState<string>(firstDayOfMonth);
   const [endDate, setEndDate] = useState<string>(lastDayOfMonth);
 
-  // Category dynamics state
+  // Category multi-select dynamics state
   const [dynamicsType, setDynamicsType] = useState<'expense' | 'income'>('expense');
-  const [dynamicsCategory, setDynamicsCategory] = useState<string>('Продукты');
+  const [selectedDynamicsCategories, setSelectedDynamicsCategories] = useState<string[]>([]);
 
   const loadData = async () => {
     const txs = await db.expenses.orderBy('date').toArray();
     const cats = await db.categories.toArray();
     setExpenses(txs);
     setCategories(cats);
-
-    // Set default category if available
-    const initialCat = cats.find(c => c.type === 'expense');
-    if (initialCat) {
-      setDynamicsCategory(initialCat.name);
-    }
   };
 
   useEffect(() => {
     loadData();
   }, []);
 
-  // Update selected category when dynamics type changes
+  // Available categories for the selected dynamicsType (from categories + actual transactions)
+  const availableDynamicsCategories = useMemo(() => {
+    const seen = new Set<string>();
+    const list: { name: string; color: string; total: number }[] = [];
+
+    const totalsByCat: Record<string, number> = {};
+    expenses
+      .filter(t => (t.type || 'expense') === dynamicsType)
+      .forEach(t => {
+        totalsByCat[t.category] = (totalsByCat[t.category] || 0) + t.amount;
+      });
+
+    categories
+      .filter(c => (c.type || 'expense') === dynamicsType)
+      .forEach((c, idx) => {
+        const name = (c.name || '').trim();
+        if (name && !seen.has(name)) {
+          seen.add(name);
+          list.push({
+            name,
+            color: c.color || COLOR_PALETTE[idx % COLOR_PALETTE.length],
+            total: totalsByCat[name] || 0
+          });
+        }
+      });
+
+    Object.keys(totalsByCat).forEach(name => {
+      if (name && !seen.has(name)) {
+        seen.add(name);
+        list.push({
+          name,
+          color: COLOR_PALETTE[list.length % COLOR_PALETTE.length],
+          total: totalsByCat[name] || 0
+        });
+      }
+    });
+
+    return list.sort((a, b) => b.total - a.total);
+  }, [categories, expenses, dynamicsType]);
+
+  // Auto-select top categories when dynamicsType or available categories initialize
   useEffect(() => {
-    const matching = categories.filter(c => c.type === dynamicsType);
-    if (matching.length > 0 && !matching.some(c => c.name === dynamicsCategory)) {
-      setDynamicsCategory(matching[0].name);
+    if (availableDynamicsCategories.length === 0) {
+      setSelectedDynamicsCategories([]);
+      return;
     }
-  }, [dynamicsType, categories]);
+    const validNames = new Set(availableDynamicsCategories.map(c => c.name));
+    const kept = selectedDynamicsCategories.filter(name => validNames.has(name));
+    if (kept.length === 0) {
+      const nonZero = availableDynamicsCategories.filter(c => c.total > 0);
+      const defaults = (nonZero.length > 0 ? nonZero : availableDynamicsCategories)
+        .slice(0, 4)
+        .map(c => c.name);
+      setSelectedDynamicsCategories(defaults);
+    } else if (kept.length !== selectedDynamicsCategories.length) {
+      setSelectedDynamicsCategories(kept);
+    }
+  }, [dynamicsType, availableDynamicsCategories]);
+
+  const toggleDynamicsCategory = (catName: string) => {
+    setSelectedDynamicsCategories(prev =>
+      prev.includes(catName) ? prev.filter(c => c !== catName) : [...prev, catName]
+    );
+  };
 
   // Quick Preset Handlers
   const handlePresetMonth = () => {
@@ -132,30 +179,54 @@ export const ReportsTab: React.FC = () => {
   const growthPercent = totalExpense > 0 ? ((growthExpense / totalExpense) * 100).toFixed(1) : '0';
   const leakPercent = totalExpense > 0 ? ((leakExpense / totalExpense) * 100).toFixed(1) : '0';
 
-  // 2. Добавление статьи расхода в планы будущих периодов
-  const monthlyDestExpense = expenseTxs
-    .filter(t => t.budgetDestination === 'monthly')
-    .reduce((sum, t) => sum + t.amount, 0);
-  const nextMonthDestExpense = expenseTxs
-    .filter(t => t.budgetDestination === 'next_month')
-    .reduce((sum, t) => sum + t.amount, 0);
-  const nextYearDestExpense = expenseTxs
-    .filter(t => t.budgetDestination === 'next_year')
-    .reduce((sum, t) => sum + t.amount, 0);
-  const reserveDestExpense = expenseTxs
-    .filter(t => t.budgetDestination === 'reserve')
-    .reduce((sum, t) => sum + t.amount, 0);
+  // 2. Накопительный столбчатый график источников дохода по месяцам
+  const { incomeSourcesMonthlyData, incomeSourceCategories } = useMemo(() => {
+    const allIncomeTxs = expenses.filter(t => t.type === 'income');
+    const sourceTotals: Record<string, number> = {};
+    const monthSet = new Set<string>();
 
-  // 3. Regular vs Irregular Incomes
-  const regularIncome = incomeTxs
-    .filter(t => (t.incomeFrequency || 'regular') === 'regular')
-    .reduce((sum, t) => sum + t.amount, 0);
-  const irregularIncome = incomeTxs
-    .filter(t => t.incomeFrequency === 'irregular')
-    .reduce((sum, t) => sum + t.amount, 0);
+    allIncomeTxs.forEach(t => {
+      const mKey = (t.date || '').substring(0, 7);
+      if (mKey) monthSet.add(mKey);
+      const src = (t.category || 'Прочий доход').trim();
+      sourceTotals[src] = (sourceTotals[src] || 0) + t.amount;
+    });
 
-  const regularIncomePercent = totalIncome > 0 ? ((regularIncome / totalIncome) * 100).toFixed(1) : '0';
-  const irregularIncomePercent = totalIncome > 0 ? ((irregularIncome / totalIncome) * 100).toFixed(1) : '0';
+    const sortedMonths = Array.from(monthSet).sort();
+    const sourceList = Object.entries(sourceTotals)
+      .sort((a, b) => b[1] - a[1])
+      .map(([name, total], idx) => {
+        const matchedCat = categories.find(c => c.type === 'income' && c.name === name);
+        return {
+          name,
+          total,
+          color: matchedCat?.color || COLOR_PALETTE[(idx + 2) % COLOR_PALETTE.length]
+        };
+      });
+
+    const data = sortedMonths.map(mKey => {
+      const [y, m] = mKey.split('-');
+      const d = new Date(parseInt(y, 10), parseInt(m, 10) - 1, 1);
+      const monthLabel = d.toLocaleDateString('ru-RU', { month: 'short', year: 'numeric' });
+      const row: Record<string, any> = { monthKey: mKey, monthLabel, total: 0 };
+
+      sourceList.forEach(src => {
+        row[src.name] = 0;
+      });
+
+      allIncomeTxs
+        .filter(t => (t.date || '').startsWith(mKey))
+        .forEach(t => {
+          const src = (t.category || 'Прочий доход').trim();
+          row[src] = (row[src] || 0) + t.amount;
+          row.total += t.amount;
+        });
+
+      return row;
+    });
+
+    return { incomeSourcesMonthlyData: data, incomeSourceCategories: sourceList };
+  }, [expenses, categories]);
 
   // Group by Category for Expenses Pie Chart
   const categoryMap: { [key: string]: number } = {};
@@ -218,70 +289,71 @@ export const ReportsTab: React.FC = () => {
 
   const monthlyChartData = Object.values(monthMap).sort((a, b) => a.month.localeCompare(b.month));
 
-  // --- DYNAMICS ACROSS ALL MONTHS FOR CHOSEN CATEGORY ---
+  // --- MULTI-CATEGORY MONTHLY DYNAMICS (LINE CHART) ---
   const { categoryMonthlyData, categoryStats } = useMemo(() => {
-    // Collect all months present in entire database
     const allMonthsSet = new Set<string>();
     expenses.forEach(t => {
       if (t.date) allMonthsSet.add(t.date.substring(0, 7));
     });
 
-    // If fewer than 4 months, include some surrounding months for rich visualization
     const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     allMonthsSet.add(currentMonthKey);
 
     const sortedMonths = Array.from(allMonthsSet).sort();
 
-    // Calculate sum per month for the selected category
-    let totalCatAmount = 0;
+    let totalSelectedAmount = 0;
     let maxAmount = 0;
     let minAmount = Infinity;
     let activeMonthsCount = 0;
 
-    const data = sortedMonths.map((mKey, idx) => {
-      const monthTxs = expenses.filter(t => 
-        t.date.startsWith(mKey) && 
-        t.type === dynamicsType && 
-        (dynamicsCategory === 'all' || t.category === dynamicsCategory)
+    const data = sortedMonths.map(mKey => {
+      const monthTxs = expenses.filter(
+        t => t.date.startsWith(mKey) && (t.type || 'expense') === dynamicsType
       );
 
-      const amount = monthTxs.reduce((sum, t) => sum + t.amount, 0);
-      const totalTypeMonth = expenses
-        .filter(t => t.date.startsWith(mKey) && t.type === dynamicsType)
-        .reduce((sum, t) => sum + t.amount, 0);
-
-      const sharePercent = totalTypeMonth > 0 ? ((amount / totalTypeMonth) * 100).toFixed(1) : '0';
-
-      if (amount > 0) {
-        totalCatAmount += amount;
-        activeMonthsCount += 1;
-        if (amount > maxAmount) maxAmount = amount;
-        if (amount < minAmount) minAmount = amount;
-      }
-
-      // Format Month Name in Russian (e.g., Авг 2026)
+      const totalTypeMonth = monthTxs.reduce((sum, t) => sum + t.amount, 0);
       const [yStr, mStr] = mKey.split('-');
       const d = new Date(parseInt(yStr, 10), parseInt(mStr, 10) - 1, 1);
       const monthLabel = d.toLocaleDateString('ru-RU', { month: 'short', year: 'numeric' });
 
-      return {
+      const point: Record<string, any> = {
         monthKey: mKey,
-        monthLabel: monthLabel,
-        amount: amount,
-        sharePercent: parseFloat(sharePercent)
+        monthLabel,
+        selectedTotal: 0,
+        sharePercent: 0
       };
+
+      selectedDynamicsCategories.forEach(catName => {
+        const catSum = monthTxs
+          .filter(t => t.category === catName)
+          .reduce((sum, t) => sum + t.amount, 0);
+        point[catName] = catSum;
+        point.selectedTotal += catSum;
+      });
+
+      point.sharePercent = totalTypeMonth > 0
+        ? parseFloat(((point.selectedTotal / totalTypeMonth) * 100).toFixed(1))
+        : 0;
+
+      if (point.selectedTotal > 0) {
+        totalSelectedAmount += point.selectedTotal;
+        activeMonthsCount += 1;
+        if (point.selectedTotal > maxAmount) maxAmount = point.selectedTotal;
+        if (point.selectedTotal < minAmount) minAmount = point.selectedTotal;
+      }
+
+      return point;
     });
 
-    const avgAmount = activeMonthsCount > 0 ? Math.round(totalCatAmount / activeMonthsCount) : 0;
+    const avgAmount = activeMonthsCount > 0 ? Math.round(totalSelectedAmount / activeMonthsCount) : 0;
     if (minAmount === Infinity) minAmount = 0;
 
-    // Previous vs Last month change
-    const lastTwo = data.filter(d => d.amount > 0);
+    const lastTwo = data.filter(d => d.selectedTotal > 0);
     let changeDiff = 0;
     let changePercent = 0;
     if (lastTwo.length >= 2) {
-      const currentVal = lastTwo[lastTwo.length - 1].amount;
-      const prevVal = lastTwo[lastTwo.length - 2].amount;
+      const currentVal = lastTwo[lastTwo.length - 1].selectedTotal;
+      const prevVal = lastTwo[lastTwo.length - 2].selectedTotal;
       changeDiff = currentVal - prevVal;
       changePercent = prevVal > 0 ? Math.round(((currentVal - prevVal) / prevVal) * 100) : 0;
     }
@@ -289,7 +361,7 @@ export const ReportsTab: React.FC = () => {
     return {
       categoryMonthlyData: data,
       categoryStats: {
-        total: totalCatAmount,
+        total: totalSelectedAmount,
         average: avgAmount,
         max: maxAmount,
         min: minAmount,
@@ -297,31 +369,27 @@ export const ReportsTab: React.FC = () => {
         changePercent
       }
     };
-  }, [expenses, dynamicsType, dynamicsCategory, now]);
+  }, [expenses, dynamicsType, selectedDynamicsCategories, now]);
 
-  // CSV Export logic with all updated categories and plans included
+  // CSV Export logic
   const exportCSV = () => {
-    let csv = "\uFEFFДата;Тип;Категория;Способ оплаты;Сумма;Категория расхода;План будущих периодов;Регулярность дохода;Заметка\n";
+    let csv = "\uFEFFДата;Тип;Категория;Способ оплаты;Сумма;Категория расхода;Регулярность дохода;Заметка\n";
     filteredTxs.forEach(e => {
       const isInc = e.type === 'income';
       const typeLabel = isInc ? 'Доход' : 'Расход';
-      
+
       let roleLabel = '';
-      let destLabel = '';
       let incomeFreqLabel = '';
 
       if (!isInc) {
         const role = e.expenseRole || 'basic';
         roleLabel = role === 'basic' ? 'Базовые обязательства' : role === 'growth' ? 'Инвестиции в рост' : 'Утечки (лишнее/спонтанное)';
-        
-        const dest = e.budgetDestination || 'none';
-        destLabel = dest === 'monthly' ? 'Ежемесячный бюджет' : dest === 'next_month' ? 'Бюджет след. месяца' : dest === 'next_year' ? 'Бюджет след. года' : dest === 'reserve' ? 'Резерв (12 долей)' : 'Не добавлялся';
       } else {
         incomeFreqLabel = (e.incomeFrequency || 'regular') === 'regular' ? 'Регулярный' : 'Нерегулярный';
       }
 
       const noteClean = e.note ? e.note.replace(/;/g, ',') : '';
-      csv += `${e.date};${typeLabel};${e.category};${e.method};${e.amount};${roleLabel};${destLabel};${incomeFreqLabel};${noteClean}\n`;
+      csv += `${e.date};${typeLabel};${e.category};${e.method};${e.amount};${roleLabel};${incomeFreqLabel};${noteClean}\n`;
     });
 
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -484,99 +552,130 @@ export const ReportsTab: React.FC = () => {
         </div>
       </div>
 
-      {/* 5. NEW: DYNAMICS OF INCOMES & EXPENSES BY CATEGORY OVER MONTHS */}
+      {/* 5. MULTI-CATEGORY LINE CHART: DYNAMICS BY CATEGORIES OVER MONTHS */}
       <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
             <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
-              <BarChart3 className="w-5 h-5 text-blue-600" />
-              Динамика доходов и расходов по категориям по месяцам
+              <TrendingUp className="w-5 h-5 text-blue-600" />
+              Динамика {dynamicsType === 'expense' ? 'расходов' : 'доходов'} по категориям (линейный график)
             </h3>
             <p className="text-xs text-gray-500 mt-0.5">
-              Помесячный тренд, сезонность и сравнение трат (например, «Продукты», «Транспорт» по месяцам)
+              Выберите одну или несколько категорий, чтобы сравнить их динамику по месяцам
             </p>
           </div>
 
-          {/* Filter Controls for Category Dynamics */}
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Type selector */}
-            <div className="flex bg-slate-100 p-1 rounded-xl text-xs font-semibold">
-              <button
-                type="button"
-                onClick={() => setDynamicsType('expense')}
-                className={`px-3 py-1.5 rounded-lg transition-all ${
-                  dynamicsType === 'expense'
-                    ? 'bg-white text-rose-600 shadow-sm'
-                    : 'text-gray-600 hover:text-gray-900'
-                }`}
-              >
-                Расходы
-              </button>
-              <button
-                type="button"
-                onClick={() => setDynamicsType('income')}
-                className={`px-3 py-1.5 rounded-lg transition-all ${
-                  dynamicsType === 'income'
-                    ? 'bg-white text-emerald-600 shadow-sm'
-                    : 'text-gray-600 hover:text-gray-900'
-                }`}
-              >
-                Доходы
-              </button>
-            </div>
-
-            {/* Category Dropdown */}
-            <select
-              value={dynamicsCategory}
-              onChange={e => setDynamicsCategory(e.target.value)}
-              className="px-3 py-1.5 border border-gray-200 rounded-xl bg-white text-xs font-bold text-gray-800 focus:ring-2 focus:ring-blue-500"
+          {/* Type selector */}
+          <div className="flex bg-slate-100 p-1 rounded-xl text-xs font-semibold self-start md:self-auto">
+            <button
+              type="button"
+              onClick={() => setDynamicsType('expense')}
+              className={`px-3 py-1.5 rounded-lg transition-all whitespace-nowrap shrink-0 ${
+                dynamicsType === 'expense'
+                  ? 'bg-white text-rose-600 shadow-sm'
+                  : 'text-gray-600 hover:text-gray-900'
+              }`}
             >
-              <option value="all">Все категории суммарно</option>
-              {categories
-                .filter(c => c.type === dynamicsType)
-                .map((c, idx) => (
-                  <option key={c.id || `${c.name}-${idx}`} value={c.name}>
-                    {c.name}
-                  </option>
-                ))}
-            </select>
+              Расходы
+            </button>
+            <button
+              type="button"
+              onClick={() => setDynamicsType('income')}
+              className={`px-3 py-1.5 rounded-lg transition-all whitespace-nowrap shrink-0 ${
+                dynamicsType === 'income'
+                  ? 'bg-white text-emerald-600 shadow-sm'
+                  : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              Доходы
+            </button>
           </div>
         </div>
 
-        {/* Dynamics KPI Summary Badges */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-          <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
-            <span className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider">
-              Всего за все месяцы
+        {/* Multi-select Category Toggle Bar */}
+        <div className="space-y-2 pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-slate-600">
+              Выбрано категорий: <strong className="text-slate-900 tabular-nums">{selectedDynamicsCategories.length}</strong> из {availableDynamicsCategories.length}
             </span>
-            <p className="text-base font-bold text-gray-900 mt-0.5">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setSelectedDynamicsCategories(availableDynamicsCategories.map(c => c.name))}
+                className="text-blue-600 hover:underline font-semibold"
+              >
+                Выбрать все
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedDynamicsCategories([])}
+                className="text-slate-500 hover:text-rose-600 hover:underline font-medium"
+              >
+                Сбросить
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {availableDynamicsCategories.map((cat, idx) => {
+              const isSelected = selectedDynamicsCategories.includes(cat.name);
+              const lineColor = cat.color || COLOR_PALETTE[idx % COLOR_PALETTE.length];
+              return (
+                <button
+                  key={cat.name}
+                  type="button"
+                  onClick={() => toggleDynamicsCategory(cat.name)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                    isSelected
+                      ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                      : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: lineColor }}
+                  />
+                  <span>{cat.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Dynamics KPI Summary */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+          <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
+            <span className="text-[11px] font-semibold text-gray-500">
+              Всего (выбранные)
+            </span>
+            <p className="text-base font-bold text-gray-900 mt-0.5 tabular-nums">
               {categoryStats.total.toLocaleString('ru-RU')} ₸
             </p>
           </div>
 
           <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
-            <span className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider">
-              Среднемесячный уровень
+            <span className="text-[11px] font-semibold text-gray-500">
+              Среднемесячно
             </span>
-            <p className="text-base font-bold text-blue-700 mt-0.5">
+            <p className="text-base font-bold text-blue-700 mt-0.5 tabular-nums">
               {categoryStats.average.toLocaleString('ru-RU')} ₸ / мес
             </p>
           </div>
 
           <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
-            <span className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider">
-              Пиковый месяц (максимум)
+            <span className="text-[11px] font-semibold text-gray-500">
+              Пиковый месяц
             </span>
-            <p className="text-base font-bold text-rose-600 mt-0.5">
+            <p className="text-base font-bold text-rose-600 mt-0.5 tabular-nums">
               {categoryStats.max.toLocaleString('ru-RU')} ₸
             </p>
           </div>
 
           <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
-            <span className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider">
-              Динамика к пред. месяцу
+            <span className="text-[11px] font-semibold text-gray-500">
+              К пред. месяцу
             </span>
-            <div className="flex items-center gap-1 mt-0.5">
+            <div className="flex items-center gap-1 mt-0.5 tabular-nums">
               {categoryStats.changeDiff > 0 ? (
                 <span className="text-xs font-bold text-rose-600 flex items-center">
                   <ArrowUpRight className="w-3.5 h-3.5" />
@@ -594,203 +693,202 @@ export const ReportsTab: React.FC = () => {
           </div>
         </div>
 
-        {/* Monthly Dynamics Chart */}
-        <div className="h-72 w-full pt-2">
-          <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={categoryMonthlyData}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-              <XAxis dataKey="monthLabel" tick={{ fontSize: 11 }} />
-              <YAxis tick={{ fontSize: 11 }} tickFormatter={(val) => `${(val / 1000).toFixed(0)}k`} />
-              <Tooltip
-                formatter={(val: number) => [`${val.toLocaleString('ru-RU')} ₸`, 'Сумма']}
-                labelFormatter={(label) => `Период: ${label}`}
-              />
-              <Legend verticalAlign="top" height={32} wrapperStyle={{ fontSize: '12px' }} />
-              <Bar
-                dataKey="amount"
-                name={`Сумма (${dynamicsCategory})`}
-                fill={dynamicsType === 'expense' ? '#ef4444' : '#10b981'}
-                radius={[6, 6, 0, 0]}
-              />
-              <Line
-                type="monotone"
-                dataKey="amount"
-                name="Линия тренда"
-                stroke={dynamicsType === 'expense' ? '#b91c1c' : '#047857'}
-                strokeWidth={2.5}
-                dot={{ r: 3 }}
-              />
-            </ComposedChart>
-          </ResponsiveContainer>
-        </div>
-
-        {/* Monthly Breakdown Data Table */}
-        <div className="pt-2">
-          <h4 className="text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">
-            Таблица динамики по месяцам: {dynamicsCategory}
-          </h4>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="border-b border-gray-200 text-gray-500 font-semibold bg-gray-50/50">
-                  <th className="py-2.5 px-3">Месяц</th>
-                  <th className="py-2.5 px-3">Сумма за месяц</th>
-                  <th className="py-2.5 px-3">Доля от всех {dynamicsType === 'expense' ? 'расходов' : 'доходов'}</th>
-                  <th className="py-2.5 px-3 text-right">Отклонение от среднего</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {categoryMonthlyData.map(row => {
-                  const diffFromAvg = row.amount - categoryStats.average;
+        {/* Multi-Category Line Chart */}
+        {selectedDynamicsCategories.length === 0 ? (
+          <div className="py-10 text-center text-gray-400 text-xs border border-dashed border-gray-200 rounded-xl">
+            Выберите хотя бы одну категорию выше, чтобы построить линейный график динамики
+          </div>
+        ) : (
+          <div className="h-72 sm:h-80 w-full pt-2">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={categoryMonthlyData}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                <XAxis dataKey="monthLabel" tick={{ fontSize: 11 }} />
+                <YAxis tick={{ fontSize: 11 }} tickFormatter={(val) => `${Math.round(val / 1000)}k`} />
+                <Tooltip
+                  formatter={(val: any, name: string) => [`${Number(val || 0).toLocaleString('ru-RU')} ₸`, name]}
+                  labelFormatter={(label) => `Месяц: ${label}`}
+                />
+                <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '12px' }} />
+                {selectedDynamicsCategories.map((catName, idx) => {
+                  const catObj = availableDynamicsCategories.find(c => c.name === catName);
+                  const stroke = catObj?.color || COLOR_PALETTE[idx % COLOR_PALETTE.length];
                   return (
-                    <tr key={row.monthKey} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-2.5 px-3 font-semibold text-gray-900">{row.monthLabel}</td>
-                      <td className="py-2.5 px-3 font-bold text-gray-800">{row.amount.toLocaleString('ru-RU')} ₸</td>
-                      <td className="py-2.5 px-3 font-medium text-gray-600">{row.sharePercent}%</td>
-                      <td className="py-2.5 px-3 text-right">
-                        {row.amount > 0 ? (
-                          <span className={`font-semibold ${diffFromAvg > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
-                            {diffFromAvg > 0 ? `+${diffFromAvg.toLocaleString('ru-RU')}` : diffFromAvg.toLocaleString('ru-RU')} ₸
-                          </span>
-                        ) : (
-                          <span className="text-gray-300">—</span>
-                        )}
-                      </td>
-                    </tr>
+                    <Line
+                      key={catName}
+                      type="monotone"
+                      dataKey={catName}
+                      name={catName}
+                      stroke={stroke}
+                      strokeWidth={2.5}
+                      dot={{ r: 3.5, fill: stroke }}
+                      activeDot={{ r: 6 }}
+                    />
                   );
                 })}
-              </tbody>
-            </table>
+              </LineChart>
+            </ResponsiveContainer>
           </div>
-        </div>
+        )}
+
+        {/* Monthly Breakdown Data Table */}
+        {selectedDynamicsCategories.length > 0 && (
+          <div className="pt-2">
+            <h4 className="text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">
+              Помесячная сводка ({selectedDynamicsCategories.join(', ')})
+            </h4>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="border-b border-gray-200 text-gray-500 font-semibold bg-gray-50/50">
+                    <th className="py-2.5 px-3">Месяц</th>
+                    <th className="py-2.5 px-3">Сумма выбранных</th>
+                    <th className="py-2.5 px-3">Доля от всех {dynamicsType === 'expense' ? 'расходов' : 'доходов'}</th>
+                    <th className="py-2.5 px-3 text-right">Отклонение от среднего</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 tabular-nums">
+                  {categoryMonthlyData.map(row => {
+                    const diffFromAvg = row.selectedTotal - categoryStats.average;
+                    return (
+                      <tr key={row.monthKey} className="hover:bg-slate-50/70 transition-colors">
+                        <td className="py-2.5 px-3 font-semibold text-gray-900 capitalize">{row.monthLabel}</td>
+                        <td className="py-2.5 px-3 font-bold text-gray-800">{row.selectedTotal.toLocaleString('ru-RU')} ₸</td>
+                        <td className="py-2.5 px-3 font-medium text-gray-600">{row.sharePercent}%</td>
+                        <td className="py-2.5 px-3 text-right">
+                          {row.selectedTotal > 0 ? (
+                            <span className={`font-semibold ${diffFromAvg > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
+                              {diffFromAvg > 0 ? `+${diffFromAvg.toLocaleString('ru-RU')}` : diffFromAvg.toLocaleString('ru-RU')} ₸
+                            </span>
+                          ) : (
+                            <span className="text-gray-300">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* DETAILED CATEGORIES & FUTURE PLANS ANALYTICS SECTION */}
-      <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
-            <SlidersHorizontal className="w-5 h-5 text-blue-600" />
-            Структура расходов и планы будущих периодов
-          </h3>
-          <span className="text-xs text-gray-400 font-medium hidden sm:inline">За выбранный период отчета</span>
+      {/* 6. STACKED COLUMN CHART: INCOME SOURCES BY MONTH & EXPENSE ROLES STRUCTURE */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Накопительный столбчатый график источников дохода по месяцам */}
+        <div className="lg:col-span-2 bg-white p-5 rounded-2xl shadow-sm border border-gray-100 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
+                <Coins className="w-5 h-5 text-emerald-600" />
+                Источники дохода по месяцам (накопительный график)
+              </h3>
+              <p className="text-xs text-gray-500 mt-0.5">
+                Вклад каждого источника дохода в общий месячный приток средств
+              </p>
+            </div>
+            <span className="text-xs font-semibold text-slate-500 tabular-nums">
+              Источников: {incomeSourceCategories.length}
+            </span>
+          </div>
+
+          {incomeSourcesMonthlyData.length === 0 || incomeSourceCategories.length === 0 ? (
+            <div className="h-64 flex items-center justify-center text-gray-400 text-xs border border-dashed border-gray-200 rounded-xl">
+              Добавьте операции доходов, чтобы увидеть структуру источников по месяцам
+            </div>
+          ) : (
+            <div className="h-72 w-full pt-2">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={incomeSourcesMonthlyData}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                  <XAxis dataKey="monthLabel" tick={{ fontSize: 11 }} />
+                  <YAxis tick={{ fontSize: 11 }} tickFormatter={(val) => `${Math.round(val / 1000)}k`} />
+                  <Tooltip
+                    formatter={(val: any, name: string) => [`${Number(val || 0).toLocaleString('ru-RU')} ₸`, name]}
+                    labelFormatter={(label) => `Месяц: ${label}`}
+                  />
+                  <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '12px' }} />
+                  {incomeSourceCategories.map((src, idx) => (
+                    <Bar
+                      key={src.name}
+                      dataKey={src.name}
+                      name={src.name}
+                      stackId="incomeSources"
+                      fill={src.color}
+                      radius={idx === incomeSourceCategories.length - 1 ? [4, 4, 0, 0] : [0, 0, 0, 0]}
+                    />
+                  ))}
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+
+          {incomeSourceCategories.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-2 border-t border-slate-100 text-xs text-slate-600 tabular-nums">
+              {incomeSourceCategories.map(src => (
+                <span key={src.name} className="inline-flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-xs shrink-0" style={{ backgroundColor: src.color }} />
+                  <span>{src.name}:</span>
+                  <strong className="text-slate-900">{src.total.toLocaleString('ru-RU')} ₸</strong>
+                </span>
+              ))}
+            </div>
+          )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {/* 1. Категории расходов: Базовые / Рост / Утечки */}
-          <div className="p-4 rounded-xl border border-blue-100 bg-blue-50/30 space-y-3">
-            <div className="flex justify-between items-center">
-              <span className="text-xs font-bold text-blue-900 flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-blue-600" />
-                Категории расходов
+        {/* Категории расходов: Базовые / Рост / Утечки */}
+        <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 space-y-4">
+          <div className="flex justify-between items-center">
+            <span className="text-base font-bold text-gray-900 flex items-center gap-2">
+              <ShieldCheck className="w-5 h-5 text-blue-600" />
+              Структура расходов
+            </span>
+            <span className="text-xs font-semibold text-blue-700 tabular-nums">{basicPercent}% базовые</span>
+          </div>
+
+          <div className="h-2.5 w-full bg-slate-200 rounded-full overflow-hidden flex">
+            <div
+              className="bg-blue-600 h-full transition-all duration-500"
+              style={{ width: `${basicPercent}%` }}
+              title={`Базовые: ${basicPercent}%`}
+            />
+            <div
+              className="bg-emerald-500 h-full transition-all duration-500"
+              style={{ width: `${growthPercent}%` }}
+              title={`Рост: ${growthPercent}%`}
+            />
+            <div
+              className="bg-rose-500 h-full transition-all duration-500"
+              style={{ width: `${leakPercent}%` }}
+              title={`Утечки: ${leakPercent}%`}
+            />
+          </div>
+
+          <div className="space-y-2 text-xs pt-1 tabular-nums">
+            <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 flex items-center justify-between">
+              <span className="text-slate-700 flex items-center gap-1.5 font-medium">
+                <ShieldCheck className="w-3.5 h-3.5 text-blue-600" /> Базовые обязательства
               </span>
-              <span className="text-xs font-semibold text-blue-700">{basicPercent}% базовые</span>
+              <span className="font-bold text-gray-900">{basicExpense.toLocaleString('ru-RU')} ₸ ({basicPercent}%)</span>
             </div>
-
-            {/* Tri-color progress bar */}
-            <div className="h-2.5 w-full bg-slate-200 rounded-full overflow-hidden flex">
-              <div 
-                className="bg-blue-600 h-full transition-all duration-500" 
-                style={{ width: `${basicPercent}%` }}
-                title={`Базовые: ${basicPercent}%`}
-              />
-              <div 
-                className="bg-emerald-500 h-full transition-all duration-500" 
-                style={{ width: `${growthPercent}%` }}
-                title={`Рост: ${growthPercent}%`}
-              />
-              <div 
-                className="bg-rose-500 h-full transition-all duration-500" 
-                style={{ width: `${leakPercent}%` }}
-                title={`Утечки: ${leakPercent}%`}
-              />
+            <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 flex items-center justify-between">
+              <span className="text-slate-700 flex items-center gap-1.5 font-medium">
+                <Rocket className="w-3.5 h-3.5 text-emerald-600" /> Инвестиции в рост
+              </span>
+              <span className="font-bold text-emerald-800">{growthExpense.toLocaleString('ru-RU')} ₸ ({growthPercent}%)</span>
             </div>
-
-            <div className="space-y-1.5 text-xs pt-1">
-              <div className="bg-white p-2 rounded-lg border border-blue-100 flex items-center justify-between">
-                <span className="text-slate-600 flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-full bg-blue-600" /> Базовые обязательства
-                </span>
-                <span className="font-bold text-gray-900">{basicExpense.toLocaleString('ru-RU')} ₸ ({basicPercent}%)</span>
-              </div>
-              <div className="bg-white p-2 rounded-lg border border-emerald-100 flex items-center justify-between">
-                <span className="text-slate-600 flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" /> Инвестиции в рост
-                </span>
-                <span className="font-bold text-emerald-800">{growthExpense.toLocaleString('ru-RU')} ₸ ({growthPercent}%)</span>
-              </div>
-              <div className="bg-white p-2 rounded-lg border border-rose-100 flex items-center justify-between">
-                <span className="text-slate-600 flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-full bg-rose-500" /> Утечки (лишнее/спонтанное)
-                </span>
-                <span className="font-bold text-rose-800">{leakExpense.toLocaleString('ru-RU')} ₸ ({leakPercent}%)</span>
-              </div>
+            <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 flex items-center justify-between">
+              <span className="text-slate-700 flex items-center gap-1.5 font-medium">
+                <Flame className="w-3.5 h-3.5 text-rose-600" /> Утечки (лишнее)
+              </span>
+              <span className="font-bold text-rose-800">{leakExpense.toLocaleString('ru-RU')} ₸ ({leakPercent}%)</span>
             </div>
           </div>
 
-          {/* 2. Добавление статей расхода в планы будущих периодов */}
-          <div className="p-4 rounded-xl border border-indigo-100 bg-indigo-50/30 space-y-3">
-            <div className="flex justify-between items-center">
-              <span className="text-xs font-bold text-indigo-900 flex items-center gap-1.5">
-                <PiggyBank className="w-4 h-4 text-indigo-600" />
-                Планы будущих периодов
-              </span>
-              <span className="text-xs font-semibold text-indigo-700">Статьи</span>
-            </div>
-
-            <div className="space-y-1.5 text-xs pt-1">
-              <div className="bg-white p-2 rounded-lg border border-slate-200 flex items-center justify-between">
-                <span className="text-slate-600">Ежемесячный бюджет:</span>
-                <span className="font-bold text-gray-900">{monthlyDestExpense.toLocaleString('ru-RU')} ₸</span>
-              </div>
-              <div className="bg-white p-2 rounded-lg border border-slate-200 flex items-center justify-between">
-                <span className="text-slate-600">Бюджет след. месяца:</span>
-                <span className="font-bold text-indigo-700">{nextMonthDestExpense.toLocaleString('ru-RU')} ₸</span>
-              </div>
-              <div className="bg-white p-2 rounded-lg border border-slate-200 flex items-center justify-between">
-                <span className="text-slate-600">Бюджет след. года:</span>
-                <span className="font-bold text-purple-700">{nextYearDestExpense.toLocaleString('ru-RU')} ₸</span>
-              </div>
-              <div className="bg-white p-2 rounded-lg border border-slate-200 flex items-center justify-between">
-                <span className="text-slate-600">Резервы (12 долей):</span>
-                <span className="font-bold text-amber-700">{reserveDestExpense.toLocaleString('ru-RU')} ₸</span>
-              </div>
-            </div>
-          </div>
-
-          {/* 3. Регулярность доходов */}
-          <div className="p-4 rounded-xl border border-emerald-100 bg-emerald-50/30 space-y-3">
-            <div className="flex justify-between items-center">
-              <span className="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-emerald-600" />
-                Регулярность доходов
-              </span>
-              <span className="text-xs font-semibold text-emerald-700">{regularIncomePercent}% регулярные</span>
-            </div>
-
-            <div className="h-2.5 w-full bg-emerald-100 rounded-full overflow-hidden flex">
-              <div 
-                className="bg-emerald-600 h-full transition-all duration-500" 
-                style={{ width: `${regularIncomePercent}%` }}
-              />
-              <div 
-                className="bg-purple-400 h-full transition-all duration-500" 
-                style={{ width: `${irregularIncomePercent}%` }}
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 text-xs pt-1">
-              <div className="bg-white p-2.5 rounded-lg border border-emerald-100">
-                <p className="text-gray-500 text-[11px]">Регулярный доход</p>
-                <p className="font-bold text-emerald-900 mt-0.5">{regularIncome.toLocaleString('ru-RU')} ₸</p>
-                <p className="text-[10px] text-emerald-600 mt-0.5">{regularIncomePercent}%</p>
-              </div>
-              <div className="bg-white p-2.5 rounded-lg border border-purple-100">
-                <p className="text-gray-500 text-[11px]">Нерегулярный доход</p>
-                <p className="font-bold text-purple-900 mt-0.5">{irregularIncome.toLocaleString('ru-RU')} ₸</p>
-                <p className="text-[10px] text-purple-600 mt-0.5">{irregularIncomePercent}%</p>
-              </div>
-            </div>
-          </div>
+          <p className="text-[11px] text-slate-400">
+            Данные по структуре приведены за выбранный выше период отчета.
+          </p>
         </div>
       </div>
 
@@ -890,7 +988,7 @@ export const ReportsTab: React.FC = () => {
       <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 text-center space-y-3">
         <h3 className="font-bold text-gray-900">Выгрузка отчета</h3>
         <p className="text-xs text-gray-500 max-w-md mx-auto">
-          Скачайте выбранные транзакции с категориями расходов, планами будущих периодов и регулярностью доходов в формате CSV для сохранения на диске или открытия в Excel и Google Таблицах.
+          Скачайте выбранные транзакции с категориями расходов и источниками доходов в формате CSV для сохранения на диске или открытия в Excel и Google Таблицах.
         </p>
         <button
           onClick={exportCSV}

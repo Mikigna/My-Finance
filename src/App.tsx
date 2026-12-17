@@ -3,16 +3,16 @@ import { seedInitialData } from './db/database';
 import { ExpensesTab } from './components/ExpensesTab';
 import { BudgetTab } from './components/BudgetTab';
 import { FreedomTab } from './components/FreedomTab';
-import { UtilitiesTab } from './components/UtilitiesTab';
+import { GoalsTab } from './components/GoalsTab';
 import { SettingsTab } from './components/SettingsTab';
 import { ReportsTab } from './components/ReportsTab';
 import { DeployGuideModal } from './components/DeployGuideModal';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
-import { Wallet, PieChart, Settings, Rocket, ShieldCheck, PiggyBank, Sparkles, Building2 } from 'lucide-react';
+import { Wallet, PieChart, Settings, Rocket, ShieldCheck, PiggyBank, Sparkles, Target } from 'lucide-react';
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<'expenses' | 'budget' | 'utilities' | 'freedom' | 'reports' | 'settings'>('expenses');
+  const [activeTab, setActiveTab] = useState<'expenses' | 'budget' | 'goals' | 'freedom' | 'reports' | 'settings'>('expenses');
   const [isDeployModalOpen, setIsDeployModalOpen] = useState(false);
   const [isReady, setIsReady] = useState(false);
 
@@ -99,15 +99,15 @@ export default function App() {
             </button>
 
             <button
-              onClick={() => setActiveTab('utilities')}
+              onClick={() => setActiveTab('goals')}
               className={`flex-1 py-3 text-sm font-medium flex items-center justify-center gap-1.5 sm:gap-2 border-b-2 transition-all whitespace-nowrap ${
-                activeTab === 'utilities'
+                activeTab === 'goals'
                   ? 'border-white text-white font-bold bg-white/10'
                   : 'border-transparent text-blue-100 hover:text-white hover:bg-white/5'
               }`}
             >
-              <Building2 className="w-4 h-4 shrink-0" />
-              <span>ЖКХ</span>
+              <Target className="w-4 h-4 shrink-0" />
+              <span>Цели</span>
             </button>
 
             <button
@@ -153,7 +153,7 @@ export default function App() {
       <main className="flex-1 max-w-5xl w-full mx-auto p-3 sm:p-6 pb-28 sm:pb-20">
         {activeTab === 'expenses' && <ExpensesTab />}
         {activeTab === 'budget' && <BudgetTab />}
-        {activeTab === 'utilities' && <UtilitiesTab />}
+        {activeTab === 'goals' && <GoalsTab />}
         {activeTab === 'freedom' && <FreedomTab />}
         {activeTab === 'reports' && <ReportsTab />}
         {activeTab === 'settings' && <SettingsTab />}
@@ -190,15 +190,15 @@ export default function App() {
 
           <button
             type="button"
-            onClick={() => setActiveTab('utilities')}
+            onClick={() => setActiveTab('goals')}
             className={`flex flex-col items-center justify-center py-2 px-0.5 rounded-xl transition-all ${
-              activeTab === 'utilities'
+              activeTab === 'goals'
                 ? 'text-blue-600 font-bold scale-105'
                 : 'text-slate-400 hover:text-slate-700'
             }`}
           >
-            <Building2 className={`w-5 h-5 mb-0.5 ${activeTab === 'utilities' ? 'stroke-[2.5]' : ''}`} />
-            <span className="text-[10px] leading-tight whitespace-nowrap">ЖКХ</span>
+            <Target className={`w-5 h-5 mb-0.5 ${activeTab === 'goals' ? 'stroke-[2.5]' : ''}`} />
+            <span className="text-[10px] leading-tight whitespace-nowrap">Цели</span>
           </button>
 
           <button

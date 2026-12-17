@@ -23,21 +23,21 @@ import {
   AlertTriangle,
   CheckCircle2,
   AlertCircle,
-  HelpCircle,
   PiggyBank,
   History,
-  Layers
+  BarChart3,
+  Sparkles
 } from 'lucide-react';
 import {
   ResponsiveContainer,
-  ComposedChart,
-  Area,
-  Line,
+  BarChart,
+  Bar,
+  Cell,
+  LabelList,
   XAxis,
   YAxis,
   CartesianGrid,
-  Tooltip,
-  Legend
+  Tooltip
 } from 'recharts';
 
 interface RolloverItem {
@@ -68,9 +68,7 @@ export const BudgetTab: React.FC = () => {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [budgetItems, setBudgetItems] = useState<BudgetItem[]>([]);
   const [reallocations, setReallocations] = useState<BudgetReallocation[]>([]);
-
-  // Selected Category for Cumulative Chart
-  const [chartCategory, setChartCategory] = useState<string>('all');
+  const [autoFillInfo, setAutoFillInfo] = useState<{ monthsCount: number; appliedCount: number } | null>(null);
 
   // Modals & Forms
   const [isEditModalOpen, setIsEditModalOpen] = useState<boolean>(false);
@@ -118,12 +116,107 @@ export const BudgetTab: React.FC = () => {
     }
   }, [periodType, selectedMonth, customStartDate, customEndDate]);
 
-  // Load Data from Database
+  const isFutureMonth = periodType === 'month' && selectedMonth > currentMonthStr;
+
+  // Compute historical monthly averages per category from past periods (< selectedMonth)
+  const computeHistoricalAverages = (
+    allCats: Category[],
+    allTxs: Transaction[],
+    targetMonth: string
+  ) => {
+    const pastExpenseMonths = new Set<string>();
+    const pastIncomeMonths = new Set<string>();
+
+    allTxs.forEach(t => {
+      if (!t.date) return;
+      const mKey = t.date.substring(0, 7);
+      if (mKey < targetMonth && mKey <= currentMonthStr) {
+        if (t.type === 'income') pastIncomeMonths.add(mKey);
+        else pastExpenseMonths.add(mKey);
+      }
+    });
+
+    const expMonthsCount = pastExpenseMonths.size;
+    const incMonthsCount = pastIncomeMonths.size;
+    const avgMap: Record<string, { avg: number; monthsCount: number; type: TransactionType }> = {};
+
+    const seen = new Set<string>();
+    allCats.forEach(c => {
+      const catName = (c.name || '').trim();
+      const tType: TransactionType = c.type === 'income' ? 'income' : 'expense';
+      const key = `${tType}::${catName}`;
+      if (!catName || seen.has(key)) return;
+      seen.add(key);
+
+      const monthsCount = tType === 'income' ? incMonthsCount : expMonthsCount;
+      if (monthsCount === 0) {
+        avgMap[key] = { avg: 0, monthsCount: 0, type: tType };
+        return;
+      }
+
+      const sum = allTxs
+        .filter(t => {
+          if (!t.date) return false;
+          const mKey = t.date.substring(0, 7);
+          const txType: TransactionType = t.type === 'income' ? 'income' : 'expense';
+          return mKey < targetMonth && mKey <= currentMonthStr && txType === tType && t.category === catName;
+        })
+        .reduce((acc, t) => acc + t.amount, 0);
+
+      avgMap[key] = {
+        avg: Math.round(sum / monthsCount),
+        monthsCount,
+        type: tType
+      };
+    });
+
+    return { avgMap, expMonthsCount, incMonthsCount };
+  };
+
+  // Load Data from Database (with automatic averaging for unconfigured future months)
   const loadData = async () => {
     const cats = await db.categories.toArray();
     const txs = await db.expenses.toArray();
-    const budgets = await db.budgets.where('period').equals(activePeriodKey).toArray();
+    let budgets = await db.budgets.where('period').equals(activePeriodKey).toArray();
     const reallocs = await db.reallocations.where('period').equals(activePeriodKey).toArray();
+
+    // Для бюджетирования будущего месяца автоматически рассчитываем среднее за прошедшие периоды
+    if (periodType === 'month' && selectedMonth > currentMonthStr) {
+      const { avgMap, expMonthsCount, incMonthsCount } = computeHistoricalAverages(cats, txs, selectedMonth);
+      let applied = 0;
+
+      for (const cat of cats) {
+        const catName = (cat.name || '').trim();
+        const tType: TransactionType = cat.type === 'income' ? 'income' : 'expense';
+        if (!catName) continue;
+
+        const exists = budgets.some(b => b.category === catName && b.type === tType);
+        if (!exists) {
+          const hist = avgMap[`${tType}::${catName}`];
+          if (hist && hist.avg > 0) {
+            await db.budgets.add({
+              period: activePeriodKey,
+              category: catName,
+              type: tType,
+              plannedAmount: hist.avg,
+              carriedOverAmount: 0,
+              reallocatedAmount: 0,
+              note: `Авторасчет: среднее за ${hist.monthsCount} мес.`,
+              updatedAt: new Date().toISOString()
+            });
+            applied += 1;
+          }
+        }
+      }
+
+      if (applied > 0) {
+        budgets = await db.budgets.where('period').equals(activePeriodKey).toArray();
+      }
+      const relevantMonths = budgetType === 'income' ? incMonthsCount : expMonthsCount;
+      setAutoFillInfo(relevantMonths > 0 ? { monthsCount: relevantMonths, appliedCount: applied } : null);
+    } else {
+      setAutoFillInfo(null);
+    }
 
     setCategories(cats);
     setTransactions(txs);
@@ -286,85 +379,149 @@ export const BudgetTab: React.FC = () => {
     : grandTotalFact - grandTotalBudget;
   const grandTotalPercent = grandTotalBudget > 0 ? (grandTotalFact / grandTotalBudget) * 100 : 0;
 
-  // Cumulative Chart Data (План-Факт с накоплением за месяц/период)
-  const cumulativeChartData = useMemo(() => {
-    const dataPoints: {
-      dayLabel: string;
-      dayNum: number;
-      date: string;
-      factDaily: number;
-      factCumulative: number;
-      planCumulative: number;
-      targetBudget: number;
-    }[] = [];
+  // Historical averages memo for current view & modal hints
+  const historicalAverages = useMemo(() => {
+    const targetMonth = periodType === 'month' ? selectedMonth : currentMonthStr;
+    return computeHistoricalAverages(categories, transactions, targetMonth);
+  }, [categories, transactions, periodType, selectedMonth, currentMonthStr]);
 
-    // Determine target budget for the selected category or all
-    let targetBudget = grandTotalBudget;
-    if (chartCategory !== 'all') {
-      const found = categoryBudgetStats.find(s => s.category === chartCategory);
-      targetBudget = found ? found.totalBudget : 0;
-    }
+  // Recalculate all plans for active period using historical averages
+  const handleRecalculateByAverage = async () => {
+    if (periodType !== 'month') return;
+    const { avgMap, expMonthsCount, incMonthsCount } = computeHistoricalAverages(categories, transactions, selectedMonth);
+    const monthsUsed = budgetType === 'income' ? incMonthsCount : expMonthsCount;
+    if (monthsUsed === 0) return;
 
-    let runningFact = 0;
-    const isCurrentMonthActive = periodType === 'month' && selectedMonth === currentMonthStr;
-    const currentDayOfMonth = currentDate.getDate();
-
-    // Group transactions by date
-    const txByDate: { [dateStr: string]: number } = {};
-    periodTransactions
-      .filter(t => t.type === budgetType && (chartCategory === 'all' || t.category === chartCategory))
-      .forEach(t => {
-        txByDate[t.date] = (txByDate[t.date] || 0) + t.amount;
-      });
-
-    // Build timeline day by day
-    for (let day = 1; day <= daysInPeriod; day++) {
-      let dateStr = '';
-      if (periodType === 'month') {
-        const [yearStr, monthStr] = selectedMonth.split('-');
-        dateStr = `${yearStr}-${monthStr}-${String(day).padStart(2, '0')}`;
-      } else {
-        const d = new Date(customStartDate);
-        d.setDate(d.getDate() + (day - 1));
-        dateStr = d.toISOString().split('T')[0];
+    const targetCats = categories.filter(c => c.type === budgetType);
+    for (const cat of targetCats) {
+      const catName = (cat.name || '').trim();
+      const hist = avgMap[`${budgetType}::${catName}`];
+      const avgVal = hist ? hist.avg : 0;
+      const existing = await db.budgets.where({ period: activePeriodKey, category: catName }).first();
+      if (existing && existing.id) {
+        if (existing.type === budgetType) {
+          await db.budgets.update(existing.id, {
+            plannedAmount: avgVal,
+            note: `Авторасчет: среднее за ${monthsUsed} мес.`,
+            updatedAt: new Date().toISOString()
+          });
+        }
+      } else if (avgVal > 0) {
+        await db.budgets.add({
+          period: activePeriodKey,
+          category: catName,
+          type: budgetType,
+          plannedAmount: avgVal,
+          carriedOverAmount: 0,
+          reallocatedAmount: 0,
+          note: `Авторасчет: среднее за ${monthsUsed} мес.`,
+          updatedAt: new Date().toISOString()
+        });
       }
-
-      const dailyFact = txByDate[dateStr] || 0;
-      
-      // Stop adding future days fact for current ongoing month
-      const isFutureDay = isCurrentMonthActive && day > currentDayOfMonth;
-      if (!isFutureDay) {
-        runningFact += dailyFact;
-      }
-
-      // Linear cumulative plan progression
-      const planCumulative = Math.round((targetBudget / daysInPeriod) * day);
-
-      dataPoints.push({
-        dayLabel: `${day} число`,
-        dayNum: day,
-        date: dateStr,
-        factDaily: dailyFact,
-        factCumulative: !isFutureDay ? runningFact : (undefined as any),
-        planCumulative: planCumulative,
-        targetBudget: targetBudget
-      });
     }
+    await loadData();
+  };
 
-    return dataPoints;
-  }, [
-    daysInPeriod, 
-    periodType, 
-    selectedMonth, 
-    customStartDate, 
-    periodTransactions, 
-    budgetType, 
-    chartCategory, 
-    grandTotalBudget, 
-    categoryBudgetStats, 
-    currentMonthStr, 
-    currentDate
-  ]);
+  // Waterfall Chart Data: из каких факторов сложилось отклонение между бюджетом и фактом
+  const waterfallData = useMemo(() => {
+    if (grandTotalBudget === 0 && grandTotalFact === 0) return [];
+
+    type WaterfallStep = {
+      name: string;
+      shortName: string;
+      rangeBase: number;
+      barValue: number;
+      delta: number;
+      runningEnd: number;
+      kind: 'start' | 'increase' | 'decrease' | 'end';
+      fill: string;
+      meaning: string;
+    };
+
+    const variances = categoryBudgetStats
+      .map(s => ({
+        category: s.category,
+        planned: s.totalBudget,
+        fact: s.fact,
+        delta: s.fact - s.totalBudget
+      }))
+      .filter(v => v.delta !== 0);
+
+    // Put positive variances first, then negative variances so intermediate running levels stay clean and ordered
+    const increases = variances.filter(v => v.delta > 0).sort((a, b) => b.delta - a.delta);
+    const decreases = variances.filter(v => v.delta < 0).sort((a, b) => a.delta - b.delta);
+
+    const compactFactors = (
+      list: { category: string; delta: number }[],
+      otherLabel: string,
+      maxItems: number
+    ) => {
+      if (list.length <= maxItems) return list;
+      const head = list.slice(0, maxItems - 1);
+      const restSum = list.slice(maxItems - 1).reduce((s, x) => s + x.delta, 0);
+      return [...head, { category: otherLabel, delta: restSum }];
+    };
+
+    const topInc = compactFactors(increases, 'Прочие (+)', 5);
+    const topDec = compactFactors(decreases, 'Прочие (-)', 5);
+    const orderedFactors = [...topInc, ...topDec];
+
+    const steps: WaterfallStep[] = [];
+    const shorten = (s: string) => (s.length > 13 ? `${s.slice(0, 12)}…` : s);
+
+    steps.push({
+      name: 'План бюджета',
+      shortName: 'План',
+      rangeBase: 0,
+      barValue: Math.max(0, grandTotalBudget),
+      delta: grandTotalBudget,
+      runningEnd: grandTotalBudget,
+      kind: 'start',
+      fill: '#3b82f6',
+      meaning: budgetType === 'expense' ? 'Запланированный лимит' : 'Запланированный доход'
+    });
+
+    let running = grandTotalBudget;
+
+    orderedFactors.forEach(f => {
+      const start = running;
+      const end = running + f.delta;
+      running = end;
+
+      const isInc = f.delta > 0;
+      const isFavorable = budgetType === 'expense' ? !isInc : isInc;
+      const fill = isFavorable ? '#10b981' : '#ef4444';
+      const meaning = budgetType === 'expense'
+        ? (isInc ? 'Перерасход сверх плана' : 'Экономия к плану')
+        : (isInc ? 'Перевыполнение плана' : 'Недобор к плану');
+
+      steps.push({
+        name: f.category,
+        shortName: shorten(f.category),
+        rangeBase: Math.max(0, Math.min(start, end)),
+        barValue: Math.abs(f.delta),
+        delta: f.delta,
+        runningEnd: end,
+        kind: isInc ? 'increase' : 'decrease',
+        fill,
+        meaning
+      });
+    });
+
+    steps.push({
+      name: 'Факт (Итог)',
+      shortName: 'Факт',
+      rangeBase: 0,
+      barValue: Math.max(0, grandTotalFact),
+      delta: grandTotalFact,
+      runningEnd: grandTotalFact,
+      kind: 'end',
+      fill: '#0f172a',
+      meaning: budgetType === 'expense' ? 'Фактические расходы' : 'Фактические доходы'
+    });
+
+    return steps;
+  }, [categoryBudgetStats, grandTotalBudget, grandTotalFact, budgetType]);
 
   // Save / Update Budget Item
   const handleSaveBudgetItem = async (e: React.FormEvent) => {
@@ -773,7 +930,7 @@ export const BudgetTab: React.FC = () => {
             {periodType === 'month' && (
               <button
                 onClick={handleCopyFromPreviousMonth}
-                className="px-3 py-1.5 text-xs font-semibold bg-gray-50 text-gray-700 hover:bg-gray-100 border border-gray-200 rounded-xl transition-all flex items-center gap-1.5 active:scale-95"
+                className="px-3 py-1.5 text-xs font-semibold bg-gray-50 text-gray-700 hover:bg-gray-100 border border-gray-200 rounded-xl transition-all flex items-center gap-1.5 active:scale-95 whitespace-nowrap shrink-0"
                 title="Скопировать базовый план из прошлого месяца"
               >
                 <Copy className="w-3.5 h-3.5 text-gray-500" />
@@ -781,10 +938,21 @@ export const BudgetTab: React.FC = () => {
               </button>
             )}
 
+            {periodType === 'month' && (budgetType === 'income' ? historicalAverages.incMonthsCount : historicalAverages.expMonthsCount) > 0 && (
+              <button
+                onClick={handleRecalculateByAverage}
+                className="px-3 py-1.5 text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 rounded-xl transition-all flex items-center gap-1.5 active:scale-95 whitespace-nowrap shrink-0"
+                title="Рассчитать базовый план как среднее значение за прошлые периоды"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Заполнить средним</span>
+              </button>
+            )}
+
             {reallocations.length > 0 && (
               <button
                 onClick={() => setIsHistoryModalOpen(true)}
-                className="px-3 py-1.5 text-xs font-semibold bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 rounded-xl transition-all flex items-center gap-1.5"
+                className="px-3 py-1.5 text-xs font-semibold bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 rounded-xl transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0"
                 title="История перераспределений за период"
               >
                 <History className="w-3.5 h-3.5 text-amber-600" />
@@ -793,6 +961,20 @@ export const BudgetTab: React.FC = () => {
             )}
           </div>
         </div>
+
+        {/* Future Month Auto-Budget Banner */}
+        {isFutureMonth && (
+          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-700">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-blue-600 shrink-0" />
+              <span>
+                {autoFillInfo && autoFillInfo.monthsCount > 0
+                  ? `Бюджет будущего месяца рассчитывается автоматически как среднее значение за прошедшие периоды (${autoFillInfo.monthsCount} мес.). Вы можете скорректировать любую статью вручную.`
+                  : 'Это будущий период. После накопления истории операций за прошлые месяцы планы рассчитаются автоматически по среднему.'}
+              </span>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* 2. OVERVIEW SUMMARY CARDS */}
@@ -895,105 +1077,129 @@ export const BudgetTab: React.FC = () => {
         </div>
       </div>
 
-      {/* 3. CUMULATIVE PLAN-FACT CHART OVER THE MONTH */}
+      {/* 3. WATERFALL CHART: ФАКТОРНЫЙ АНАЛИЗ ОТКЛОНЕНИЙ (ПЛАН -> ФАКТ) */}
       <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
-              <Layers className="w-5 h-5 text-blue-600" />
-              График «План-Факт с накоплением» за период
+              <BarChart3 className="w-5 h-5 text-blue-600" />
+              Waterfall Chart: факторы отклонения между бюджетом и фактом
             </h3>
-            <p className="text-xs text-gray-500">
-              Кумулятивное нарастание трат по дням по сравнению с плановой траекторией
+            <p className="text-xs text-gray-500 mt-0.5">
+              Показывает, какие категории сформировали разницу между планом и фактическим итогом за период
             </p>
           </div>
 
-          {/* Category Filter for Chart */}
-          <div className="flex items-center gap-2 text-xs">
-            <span className="text-gray-500 font-medium">Категория:</span>
-            <select
-              value={chartCategory}
-              onChange={e => setChartCategory(e.target.value)}
-              className="px-3 py-1.5 border border-gray-200 rounded-xl bg-white text-gray-800 font-semibold focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="all">Все категории суммарно</option>
-              {currentCategories.map((c, idx) => (
-                <option key={c.id || `budget-chart-cat-${c.name}-${idx}`} value={c.name}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 tabular-nums">
+            <span>План: <strong className="text-slate-900">{grandTotalBudget.toLocaleString('ru-RU')} ₸</strong></span>
+            <span aria-hidden="true">·</span>
+            <span>Факт: <strong className="text-slate-900">{grandTotalFact.toLocaleString('ru-RU')} ₸</strong></span>
+            <span aria-hidden="true">·</span>
+            <span>
+              Отклонение:{' '}
+              <strong className={grandTotalSaldo >= 0 ? 'text-emerald-700' : 'text-rose-700'}>
+                {grandTotalFact - grandTotalBudget > 0
+                  ? `+${(grandTotalFact - grandTotalBudget).toLocaleString('ru-RU')}`
+                  : (grandTotalFact - grandTotalBudget).toLocaleString('ru-RU')} ₸
+              </strong>
+            </span>
           </div>
         </div>
 
-        {/* Chart Area */}
-        <div className="h-72 w-full pt-2">
-          <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={cumulativeChartData}>
-              <defs>
-                <linearGradient id="factGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#ef4444" stopOpacity={0.25} />
-                  <stop offset="95%" stopColor="#ef4444" stopOpacity={0.0} />
-                </linearGradient>
-                <linearGradient id="planGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.15} />
-                  <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-              <XAxis dataKey="dayNum" tick={{ fontSize: 11 }} tickFormatter={(val) => `${val} д.`} />
-              <YAxis tick={{ fontSize: 11 }} tickFormatter={(val) => `${(val / 1000).toFixed(0)}k`} />
-              <Tooltip
-                formatter={(val: any, name: string) => {
-                  if (val === undefined || val === null) return ['Нет данных', name];
-                  const num = Number(val);
-                  return [`${num.toLocaleString('ru-RU')} ₸`, name];
-                }}
-                labelFormatter={(label) => `День ${label} (${monthFormattedTitle})`}
-              />
-              <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '12px' }} />
-              
-              {/* Target Limit Line */}
-              <Line
-                type="monotone"
-                dataKey="targetBudget"
-                name="Лимит бюджета"
-                stroke="#64748b"
-                strokeDasharray="5 5"
-                dot={false}
-                strokeWidth={1.5}
-              />
+        {waterfallData.length === 0 ? (
+          <div className="py-10 text-center text-gray-400 text-xs border border-dashed border-gray-200 rounded-xl">
+            Задайте плановые лимиты или добавьте операции за период, чтобы увидеть Waterfall-анализ отклонений
+          </div>
+        ) : (
+          <>
+            <div className="h-72 sm:h-80 w-full pt-2">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={waterfallData} margin={{ top: 24, right: 12, left: 4, bottom: 8 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                  <XAxis
+                    dataKey="shortName"
+                    tick={{ fontSize: 11, fill: '#475569' }}
+                    interval={0}
+                    angle={waterfallData.length > 6 ? -18 : 0}
+                    textAnchor={waterfallData.length > 6 ? 'end' : 'middle'}
+                    height={waterfallData.length > 6 ? 48 : 30}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 11, fill: '#64748b' }}
+                    tickFormatter={(val) => `${Math.round(val / 1000)}k`}
+                  />
+                  <Tooltip
+                    content={({ active, payload }) => {
+                      if (!active || !payload || payload.length === 0) return null;
+                      const item = payload[0]?.payload;
+                      if (!item) return null;
+                      const deltaText =
+                        item.kind === 'start' || item.kind === 'end'
+                          ? `${item.delta.toLocaleString('ru-RU')} ₸`
+                          : `${item.delta > 0 ? '+' : ''}${item.delta.toLocaleString('ru-RU')} ₸`;
+                      return (
+                        <div className="bg-white border border-slate-200 rounded-xl shadow-lg p-3 text-xs space-y-1">
+                          <div className="font-bold text-slate-900">{item.name}</div>
+                          <div className="text-slate-500">{item.meaning}</div>
+                          <div className="font-bold tabular-nums text-slate-900 pt-0.5">
+                            Вклад: {deltaText}
+                          </div>
+                          {item.kind !== 'start' && item.kind !== 'end' && (
+                            <div className="text-[11px] text-slate-500 tabular-nums">
+                              Промежуточный итог: {item.runningEnd.toLocaleString('ru-RU')} ₸
+                            </div>
+                          )}
+                        </div>
+                      );
+                    }}
+                  />
+                  <Bar dataKey="rangeBase" stackId="wf" fill="transparent" isAnimationActive={false} />
+                  <Bar dataKey="barValue" stackId="wf" radius={[4, 4, 4, 4]}>
+                    {waterfallData.map((entry, index) => (
+                      <Cell key={`wf-cell-${index}`} fill={entry.fill} />
+                    ))}
+                    <LabelList
+                      dataKey="delta"
+                      position="top"
+                      formatter={(val: any) => {
+                        const num = Number(val) || 0;
+                        if (Math.abs(num) >= 1000) {
+                          const k = Math.round(num / 100) / 10;
+                          return `${k > 0 ? '+' : ''}${k}k`;
+                        }
+                        return `${num > 0 ? '+' : ''}${num}`;
+                      }}
+                      style={{ fontSize: '10px', fontWeight: 700, fill: '#334155' }}
+                    />
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
 
-              {/* Planned cumulative trajectory */}
-              <Line
-                type="monotone"
-                dataKey="planCumulative"
-                name="Плановая траектория"
-                stroke="#3b82f6"
-                strokeWidth={2}
-                dot={false}
-              />
-
-              {/* Actual cumulative spend */}
-              <Area
-                type="monotone"
-                dataKey="factCumulative"
-                name="Фактические накопления"
-                stroke="#ef4444"
-                strokeWidth={2.5}
-                fill="url(#factGradient)"
-                dot={{ r: 2, fill: '#ef4444' }}
-                activeDot={{ r: 5 }}
-              />
-            </ComposedChart>
-          </ResponsiveContainer>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between text-xs text-gray-500 bg-slate-50 p-3 rounded-xl border border-slate-100">
-          <span>
-            📊 <strong>Как читать график:</strong> Если красная линия (Факт) находится <em>ниже</em> синей (План), вы расходуете бюджет медленнее плана (экономия). Если <em>выше</em> — имеет место опережающий перерасход.
-          </span>
-        </div>
+            {/* Clean inline legend */}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 pt-2 border-t border-slate-100">
+              <div className="flex flex-wrap items-center gap-4">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-xs bg-blue-500 inline-block" /> План
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-xs bg-rose-500 inline-block" />{' '}
+                  {budgetType === 'expense' ? 'Перерасход (+)' : 'Недобор (-)'}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block" />{' '}
+                  {budgetType === 'expense' ? 'Экономия (-)' : 'Сверх плана (+)'}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-xs bg-slate-900 inline-block" /> Факт
+                </span>
+              </div>
+              <span className="text-[11px] text-slate-400">
+                Категории с ненулевым отклонением упорядочены по вкладу
+              </span>
+            </div>
+          </>
+        )}
       </div>
 
       {/* 4. PLAN-FACT TABLE WITH "TRAFFIC LIGHT" & SALDO */}
@@ -1174,9 +1380,24 @@ export const BudgetTab: React.FC = () => {
 
             <form onSubmit={handleSaveBudgetItem} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  Базовый план на период (₸)
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-semibold text-gray-700">
+                    Базовый план на период (₸)
+                  </label>
+                  {(() => {
+                    const hist = historicalAverages.avgMap[`${budgetType}::${editingCategory}`];
+                    if (!hist || hist.monthsCount === 0) return null;
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => setEditingPlanAmount(String(hist.avg))}
+                        className="text-[11px] font-semibold text-blue-600 hover:underline"
+                      >
+                        Подставить среднее ({hist.avg.toLocaleString('ru-RU')} ₸)
+                      </button>
+                    );
+                  })()}
+                </div>
                 <input
                   type="number"
                   step="100"

@@ -5,11 +5,9 @@ import type {
   Category, 
   PaymentMethod, 
   ExpenseRole, 
-  BudgetDestination, 
   IncomeFrequency 
 } from '../types';
 import { EditTransactionModal } from './EditTransactionModal';
-import { syncExpenseToBudget } from '../utils/budgetDestinationSync';
 import { 
   PlusCircle, 
   Trash2, 
@@ -35,10 +33,6 @@ import {
   ShieldCheck,
   Rocket,
   Flame,
-  PiggyBank,
-  CalendarRange,
-  Clock,
-  Layers,
   BarChart3
 } from 'lucide-react';
 import { ReceiptUpload } from './ReceiptUpload';
@@ -76,7 +70,6 @@ export const ExpensesTab: React.FC = () => {
 
   // Категория расхода (3 категории)
   const [expenseRole, setExpenseRole] = useState<ExpenseRole>('basic');
-  const [budgetDestination, setBudgetDestination] = useState<BudgetDestination>('none');
 
   // Income Attribute State
   const [incomeFrequency, setIncomeFrequency] = useState<IncomeFrequency>('regular');
@@ -86,7 +79,6 @@ export const ExpensesTab: React.FC = () => {
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('all');
   const [selectedTypeFilter, setSelectedTypeFilter] = useState<string>('all');
   const [selectedRoleFilter, setSelectedRoleFilter] = useState<string>('all');
-  const [selectedDestinationFilter, setSelectedDestinationFilter] = useState<string>('all');
   const [selectedReceiptFilter, setSelectedReceiptFilter] = useState<string>('all');
   const [showAdvancedFilters, setShowAdvancedFilters] = useState<boolean>(false);
 
@@ -170,30 +162,15 @@ export const ExpensesTab: React.FC = () => {
       receiptImage: receiptImage || undefined,
       createdAt: new Date().toISOString(),
       ...(type === 'expense'
-        ? { expenseRole, budgetDestination }
+        ? { expenseRole }
         : { incomeFrequency })
     };
 
     await db.expenses.add(newTx);
 
-    // Автоматическое внесение статьи расхода в соответствующий бюджет (Пункт 2 ТЗ)
-    if (type === 'expense') {
-      try {
-        await syncExpenseToBudget({
-          amount: numAmount,
-          category,
-          date,
-          destination: budgetDestination
-        });
-      } catch (err) {
-        console.error('Ошибка синхронизации с бюджетом:', err);
-      }
-    }
-
     setAmount('');
     setNote('');
     setReceiptImage(undefined);
-    setBudgetDestination('none');
     loadData();
   };
 
@@ -215,18 +192,15 @@ export const ExpensesTab: React.FC = () => {
     const matchesCategory = selectedCategoryFilter === 'all' || t.category === selectedCategoryFilter;
     const matchesType = selectedTypeFilter === 'all' || t.type === selectedTypeFilter;
 
-    // Фильтры по категориям расхода и планам будущих периодов
+    // Фильтр по категориям расхода
     const matchesRole = selectedRoleFilter === 'all' || 
       (t.type === 'expense' && (t.expenseRole || 'basic') === selectedRoleFilter);
-
-    const matchesDestination = selectedDestinationFilter === 'all' || 
-      (t.type === 'expense' && (t.budgetDestination || 'none') === selectedDestinationFilter);
 
     const matchesReceipt = selectedReceiptFilter === 'all' ||
       (selectedReceiptFilter === 'with_receipt' && !!t.receiptImage) ||
       (selectedReceiptFilter === 'without_receipt' && !t.receiptImage);
 
-    return matchesSearch && matchesCategory && matchesType && matchesRole && matchesDestination && matchesReceipt;
+    return matchesSearch && matchesCategory && matchesType && matchesRole && matchesReceipt;
   });
 
   // Calculate Totals for top cards
@@ -724,90 +698,6 @@ export const ExpensesTab: React.FC = () => {
                   </button>
                 </div>
               </div>
-
-              {/* 2. Добавление внесенной статьи в планы расходов будущих периодов */}
-              <div className="pt-2 border-t border-slate-200/60">
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-semibold text-slate-700">
-                    Добавить статью расхода в план будущих периодов:
-                  </label>
-                  {budgetDestination !== 'none' && (
-                    <button
-                      type="button"
-                      onClick={() => setBudgetDestination('none')}
-                      className="text-[11px] text-gray-500 hover:text-rose-600 underline"
-                    >
-                      Не добавлять в планы
-                    </button>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setBudgetDestination(budgetDestination === 'monthly' ? 'none' : 'monthly')}
-                    className={`p-2.5 rounded-xl font-medium text-left border transition-all flex flex-col gap-1 ${
-                      budgetDestination === 'monthly'
-                        ? 'bg-blue-50 text-blue-900 border-blue-400 ring-2 ring-blue-500/20 shadow-xs'
-                        : 'bg-white text-slate-700 border-slate-200 hover:border-blue-200'
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5 font-bold">
-                      <Calendar className="w-3.5 h-3.5 text-blue-600" />
-                      <span>Ежемесячный бюджет</span>
-                    </div>
-                    <span className="text-[10px] text-gray-500">В план каждого будущего месяца</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setBudgetDestination(budgetDestination === 'next_month' ? 'none' : 'next_month')}
-                    className={`p-2.5 rounded-xl font-medium text-left border transition-all flex flex-col gap-1 ${
-                      budgetDestination === 'next_month'
-                        ? 'bg-indigo-50 text-indigo-900 border-indigo-400 ring-2 ring-indigo-500/20 shadow-xs'
-                        : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-200'
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5 font-bold">
-                      <Clock className="w-3.5 h-3.5 text-indigo-600" />
-                      <span>Бюджет следующего месяца</span>
-                    </div>
-                    <span className="text-[10px] text-gray-500">В план на +1 месяц</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setBudgetDestination(budgetDestination === 'next_year' ? 'none' : 'next_year')}
-                    className={`p-2.5 rounded-xl font-medium text-left border transition-all flex flex-col gap-1 ${
-                      budgetDestination === 'next_year'
-                        ? 'bg-purple-50 text-purple-900 border-purple-400 ring-2 ring-purple-500/20 shadow-xs'
-                        : 'bg-white text-slate-700 border-slate-200 hover:border-purple-200'
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5 font-bold">
-                      <CalendarRange className="w-3.5 h-3.5 text-purple-600" />
-                      <span>Бюджет месяца в след. году</span>
-                    </div>
-                    <span className="text-[10px] text-gray-500">В план на этот месяц +1 год</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setBudgetDestination(budgetDestination === 'reserve' ? 'none' : 'reserve')}
-                    className={`p-2.5 rounded-xl font-medium text-left border transition-all flex flex-col gap-1 ${
-                      budgetDestination === 'reserve'
-                        ? 'bg-amber-50 text-amber-900 border-amber-400 ring-2 ring-amber-500/20 shadow-xs'
-                        : 'bg-white text-slate-700 border-slate-200 hover:border-amber-200'
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5 font-bold">
-                      <PiggyBank className="w-3.5 h-3.5 text-amber-600" />
-                      <span>Создать резерв</span>
-                    </div>
-                    <span className="text-[10px] text-gray-500">Сумма делится на 12 частей</span>
-                  </button>
-                </div>
-              </div>
             </div>
           ) : (
             <div className="bg-slate-50 p-4 rounded-xl border border-slate-200/70 space-y-2">
@@ -940,7 +830,7 @@ export const ExpensesTab: React.FC = () => {
               type="button"
               onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
               className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors flex items-center gap-1 ${
-                showAdvancedFilters || selectedRoleFilter !== 'all' || selectedDestinationFilter !== 'all'
+                showAdvancedFilters || selectedRoleFilter !== 'all' || selectedReceiptFilter !== 'all'
                   ? 'bg-blue-50 text-blue-600 border-blue-200'
                   : 'bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100'
               }`}
@@ -953,7 +843,7 @@ export const ExpensesTab: React.FC = () => {
 
         {/* Secondary attribute filter row */}
         {showAdvancedFilters && (
-          <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs animate-fade-in">
+          <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs animate-fade-in">
             <div>
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">Категория расхода:</label>
               <select
@@ -965,22 +855,6 @@ export const ExpensesTab: React.FC = () => {
                 <option value="basic">Базовые обязательства</option>
                 <option value="growth">Инвестиции в рост</option>
                 <option value="leak">Утечки (лишнее/спонтанное)</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-600 mb-1">Планы будущих периодов:</label>
-              <select
-                value={selectedDestinationFilter}
-                onChange={e => setSelectedDestinationFilter(e.target.value)}
-                className="w-full p-1.5 border border-slate-200 rounded-lg bg-white text-slate-800"
-              >
-                <option value="all">Все записи</option>
-                <option value="none">Без добавления в планы</option>
-                <option value="monthly">В ежемесячный бюджет</option>
-                <option value="next_month">В бюджет след. месяца</option>
-                <option value="next_year">В бюджет месяца след. года</option>
-                <option value="reserve">Создан резерв (12 долей)</option>
               </select>
             </div>
 
@@ -1009,7 +883,6 @@ export const ExpensesTab: React.FC = () => {
             {filteredTransactions.map(item => {
               const isIncome = item.type === 'income';
               const role = item.expenseRole || 'basic';
-              const destination = item.budgetDestination || 'none';
 
               return (
                 <div
@@ -1050,29 +923,6 @@ export const ExpensesTab: React.FC = () => {
                               <span className="text-[10px] px-2 py-0.5 rounded-md font-semibold border bg-rose-50 text-rose-700 border-rose-200 flex items-center gap-1">
                                 <Flame className="w-3 h-3 text-rose-600" />
                                 Утечки (лишнее/спонтанное)
-                              </span>
-                            )}
-
-                            {/* Бюджетное назначение badge */}
-                            {destination === 'monthly' && (
-                              <span className="text-[10px] px-2 py-0.5 rounded-md font-medium border bg-slate-100 text-slate-700 border-slate-200">
-                                В ежемесячный бюджет
-                              </span>
-                            )}
-                            {destination === 'next_month' && (
-                              <span className="text-[10px] px-2 py-0.5 rounded-md font-medium border bg-indigo-50 text-indigo-700 border-indigo-200">
-                                В бюджет след. месяца
-                              </span>
-                            )}
-                            {destination === 'next_year' && (
-                              <span className="text-[10px] px-2 py-0.5 rounded-md font-medium border bg-purple-50 text-purple-700 border-purple-200">
-                                В бюджет года (+1 год)
-                              </span>
-                            )}
-                            {destination === 'reserve' && (
-                              <span className="text-[10px] px-2 py-0.5 rounded-md font-semibold border bg-amber-50 text-amber-800 border-amber-200 flex items-center gap-1">
-                                <PiggyBank className="w-3 h-3 text-amber-600" />
-                                Резерв (12 долей)
                               </span>
                             )}
                           </>

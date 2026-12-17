@@ -8,9 +8,7 @@ import type {
   PassiveIncomeSource,
   CurrencyRate,
   FreedomSettings,
-  UtilityProperty,
-  UtilityPaymentType,
-  UtilityRecord
+  FinancialGoal
 } from '../types';
 
 /**
@@ -39,9 +37,7 @@ export interface BackupDataSchema {
   freedomSources?: PassiveIncomeSource[];
   freedomCurrencies?: CurrencyRate[];
   freedomSettings?: FreedomSettings;
-  utilityProperties?: UtilityProperty[];
-  utilityPaymentTypes?: UtilityPaymentType[];
-  utilityRecords?: UtilityRecord[];
+  goals?: FinancialGoal[];
 }
 
 export class FinanceDatabase extends Dexie {
@@ -53,9 +49,7 @@ export class FinanceDatabase extends Dexie {
   freedomSources!: Table<PassiveIncomeSource, number>;
   freedomCurrencies!: Table<CurrencyRate, number>;
   freedomSettings!: Table<FreedomSettings, number>;
-  utilityProperties!: Table<UtilityProperty, number>;
-  utilityPaymentTypes!: Table<UtilityPaymentType, number>;
-  utilityRecords!: Table<UtilityRecord, number>;
+  goals!: Table<FinancialGoal, number>;
 
   constructor() {
     super('FinanceDB');
@@ -242,6 +236,22 @@ export class FinanceDatabase extends Dexie {
         }
       });
     });
+
+    // Версия 10 (Удаление модуля ЖКХ и добавление модуля «Цели»)
+    this.version(10).stores({
+      expenses: '++id, amount, category, method, date, type, expenseRole, budgetDestination, incomeFrequency',
+      categories: '++id, name, type',
+      methods: '++id, name',
+      budgets: '++id, period, category, type, [period+category]',
+      reallocations: '++id, period, date',
+      freedomSources: '++id, name, currency, incomeType',
+      freedomCurrencies: '++id, code',
+      freedomSettings: '++id',
+      utilityProperties: null,
+      utilityPaymentTypes: null,
+      utilityRecords: null,
+      goals: '++id, title, startDate, targetDate'
+    });
   }
 }
 
@@ -338,59 +348,6 @@ export async function seedInitialData(): Promise<void> {
           excludeIncomplete: true
         });
       }
-
-      // Инициализация справочников модуля «ЖКХ / Коммунальные расходы» (однократно)
-      const utilitiesSeeded = typeof window !== 'undefined' && localStorage.getItem('utilities_seeded_v1') === '1';
-      if (!utilitiesSeeded) {
-        const [propCount, payTypeCount, recCount] = await Promise.all([
-          db.utilityProperties.count(),
-          db.utilityPaymentTypes.count(),
-          db.utilityRecords.count()
-        ]);
-
-        if (propCount === 0 && recCount === 0) {
-          await db.utilityProperties.add({
-            name: 'Квартира',
-            address: 'Основное жилье',
-            residentsCount: 1,
-            createdAt: new Date().toISOString()
-          });
-        }
-
-        if (payTypeCount === 0 && recCount === 0) {
-          const nowIso = new Date().toISOString();
-          await db.utilityPaymentTypes.bulkAdd([
-            {
-              name: 'Электричество',
-              hasMeter: true,
-              unit: 'кВт·ч',
-              currentTariff: 25,
-              perPerson: true,
-              tariffMode: 'tiered',
-              tierConfig: {
-                tier1Limit: 400,
-                tier2Limit: 750,
-                tier1Rate: 25,
-                tier2Rate: 32,
-                tier3Rate: 40
-              },
-              color: '#f59e0b',
-              createdAt: nowIso
-            },
-            { name: 'Холодная вода', hasMeter: true, unit: 'м³', currentTariff: 120, perPerson: false, tariffMode: 'flat', color: '#0ea5e9', createdAt: nowIso },
-            { name: 'Горячая вода', hasMeter: true, unit: 'м³', currentTariff: 450, perPerson: false, tariffMode: 'flat', color: '#ef4444', createdAt: nowIso },
-            { name: 'Отопление', hasMeter: false, unit: 'мес', currentTariff: 5500, perPerson: false, tariffMode: 'flat', color: '#f97316', createdAt: nowIso },
-            { name: 'Вывоз мусора', hasMeter: false, unit: 'чел.', currentTariff: 750, perPerson: true, tariffMode: 'flat', color: '#64748b', createdAt: nowIso },
-            { name: 'Газ', hasMeter: true, unit: 'м³', currentTariff: 35, perPerson: false, tariffMode: 'flat', color: '#06b6d4', createdAt: nowIso },
-            { name: 'КСК / ОСИ', hasMeter: false, unit: 'мес', currentTariff: 3500, perPerson: false, tariffMode: 'flat', color: '#8b5cf6', createdAt: nowIso },
-            { name: 'Интернет и ТВ', hasMeter: false, unit: 'мес', currentTariff: 6500, perPerson: false, tariffMode: 'flat', color: '#3b82f6', createdAt: nowIso }
-          ]);
-        }
-
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('utilities_seeded_v1', '1');
-        }
-      }
     } finally {
       seedPromise = null;
     }
@@ -413,9 +370,7 @@ export async function exportAllDataToJSON(): Promise<string> {
     freedomSources,
     freedomCurrencies,
     freedomSettingsArray,
-    utilityProperties,
-    utilityPaymentTypes,
-    utilityRecords
+    goals
   ] = await Promise.all([
     db.expenses.toArray(),
     db.categories.toArray(),
@@ -425,14 +380,12 @@ export async function exportAllDataToJSON(): Promise<string> {
     db.freedomSources.toArray(),
     db.freedomCurrencies.toArray(),
     db.freedomSettings.toArray(),
-    db.utilityProperties.toArray(),
-    db.utilityPaymentTypes.toArray(),
-    db.utilityRecords.toArray()
+    db.goals.toArray()
   ]);
 
   const backup: BackupDataSchema = {
     app: 'LocalFirstFinance',
-    version: 9,
+    version: 10,
     exportDate: new Date().toISOString(),
     expenses,
     categories,
@@ -442,9 +395,7 @@ export async function exportAllDataToJSON(): Promise<string> {
     freedomSources,
     freedomCurrencies,
     freedomSettings: freedomSettingsArray[0],
-    utilityProperties,
-    utilityPaymentTypes,
-    utilityRecords
+    goals
   };
 
   return JSON.stringify(backup, null, 2);
@@ -503,9 +454,7 @@ export async function importDataFromJSON(jsonString: string): Promise<{
   const rawFreedomSources: any[] = Array.isArray(parsed.freedomSources) ? parsed.freedomSources : [];
   const rawFreedomCurrencies: any[] = Array.isArray(parsed.freedomCurrencies) ? parsed.freedomCurrencies : [];
   const rawFreedomSettings = parsed.freedomSettings && typeof parsed.freedomSettings === 'object' ? parsed.freedomSettings : null;
-  const rawUtilityProperties: any[] = Array.isArray(parsed.utilityProperties) ? parsed.utilityProperties : [];
-  const rawUtilityPaymentTypes: any[] = Array.isArray(parsed.utilityPaymentTypes) ? parsed.utilityPaymentTypes : [];
-  const rawUtilityRecords: any[] = Array.isArray(parsed.utilityRecords) ? parsed.utilityRecords : [];
+  const rawGoals: any[] = Array.isArray(parsed.goals) ? parsed.goals : [];
 
   // Нормализация и проверка записей транзакций (защита от сломанных полей и плавный маппинг старых полей)
   const cleanExpenses: Transaction[] = rawExpenses.map(item => {
@@ -624,58 +573,19 @@ export async function importDataFromJSON(jsonString: string): Promise<{
     updatedAt: item.updatedAt ? String(item.updatedAt) : undefined
   }));
 
-  // Нормализация объектов недвижимости ЖКХ
-  const cleanUtilityProperties: UtilityProperty[] = rawUtilityProperties.map(item => ({
+  // Нормализация финансовых целей
+  const cleanGoals: FinancialGoal[] = rawGoals.map(item => ({
     id: typeof item.id === 'number' ? item.id : undefined,
-    name: String(item.name || 'Объект'),
-    address: item.address ? String(item.address) : undefined,
-    areaSqm: typeof item.areaSqm === 'number' ? item.areaSqm : undefined,
-    residentsCount: typeof item.residentsCount === 'number' && item.residentsCount >= 1 ? item.residentsCount : 1,
-    createdAt: item.createdAt ? String(item.createdAt) : undefined
-  }));
-
-  // Нормализация видов платежей ЖКХ
-  const cleanUtilityPaymentTypes: UtilityPaymentType[] = rawUtilityPaymentTypes.map(item => ({
-    id: typeof item.id === 'number' ? item.id : undefined,
-    name: String(item.name || 'Платеж'),
-    hasMeter: Boolean(item.hasMeter),
-    unit: String(item.unit || 'мес'),
-    currentTariff: Number(item.currentTariff) || 0,
-    perPerson: Boolean(item.perPerson),
-    tariffMode: item.tariffMode === 'tiered' ? 'tiered' : 'flat',
-    tierConfig: item.tierConfig && typeof item.tierConfig === 'object'
-      ? {
-          tier1Limit: Number(item.tierConfig.tier1Limit) || 400,
-          tier2Limit: Number(item.tierConfig.tier2Limit) || 750,
-          tier1Rate: Number(item.tierConfig.tier1Rate) || 0,
-          tier2Rate: Number(item.tierConfig.tier2Rate) || 0,
-          tier3Rate: Number(item.tierConfig.tier3Rate) || 0
-        }
-      : undefined,
-    color: String(item.color || '#3b82f6'),
-    createdAt: item.createdAt ? String(item.createdAt) : undefined
-  }));
-
-  // Нормализация записей показаний и платежей ЖКХ
-  const cleanUtilityRecords: UtilityRecord[] = rawUtilityRecords.map(item => ({
-    id: typeof item.id === 'number' ? item.id : undefined,
-    propertyId: Number(item.propertyId) || 0,
-    paymentTypeId: Number(item.paymentTypeId) || 0,
-    period: String(item.period || new Date().toISOString().slice(0, 7)),
-    date: String(item.date || new Date().toISOString().split('T')[0]),
-    recordType: item.recordType === 'debt' ? 'debt' : 'regular',
-    hasMeter: Boolean(item.hasMeter),
-    residentsCount: typeof item.residentsCount === 'number' ? item.residentsCount : undefined,
-    previousReading: typeof item.previousReading === 'number' ? item.previousReading : undefined,
-    currentReading: typeof item.currentReading === 'number' ? item.currentReading : undefined,
-    consumption: typeof item.consumption === 'number' ? item.consumption : undefined,
-    tariff: Number(item.tariff) || 0,
-    tariffMode: item.tariffMode === 'tiered' ? 'tiered' : 'flat',
-    tierBreakdown: item.tierBreakdown && typeof item.tierBreakdown === 'object' ? item.tierBreakdown : undefined,
-    amount: Number(item.amount) || 0,
-    isPaid: Boolean(item.isPaid),
+    title: String(item.title || 'Финансовая цель'),
+    targetAmount: Number(item.targetAmount) || 0,
+    currentAmount: Number(item.currentAmount) || 0,
+    startDate: String(item.startDate || new Date().toISOString().slice(0, 7)),
+    targetDate: String(item.targetDate || new Date().toISOString().slice(0, 7)),
+    color: item.color ? String(item.color) : '#2563eb',
     note: item.note ? String(item.note) : undefined,
-    createdAt: item.createdAt ? String(item.createdAt) : undefined
+    contributions: Array.isArray(item.contributions) ? item.contributions : [],
+    createdAt: item.createdAt ? String(item.createdAt) : undefined,
+    updatedAt: item.updatedAt ? String(item.updatedAt) : undefined
   }));
 
   // АТОМАРНАЯ ТРАНЗАКЦИЯ: очищаем и перезаписываем все таблицы за один проход
@@ -688,9 +598,7 @@ export async function importDataFromJSON(jsonString: string): Promise<{
     db.freedomSources,
     db.freedomCurrencies,
     db.freedomSettings,
-    db.utilityProperties,
-    db.utilityPaymentTypes,
-    db.utilityRecords
+    db.goals
   ], async () => {
     await db.expenses.clear();
     await db.categories.clear();
@@ -700,9 +608,7 @@ export async function importDataFromJSON(jsonString: string): Promise<{
     await db.freedomSources.clear();
     await db.freedomCurrencies.clear();
     await db.freedomSettings.clear();
-    await db.utilityProperties.clear();
-    await db.utilityPaymentTypes.clear();
-    await db.utilityRecords.clear();
+    await db.goals.clear();
 
     if (cleanExpenses.length > 0) await db.expenses.bulkAdd(cleanExpenses);
     if (cleanCategories.length > 0) await db.categories.bulkAdd(cleanCategories);
@@ -710,9 +616,7 @@ export async function importDataFromJSON(jsonString: string): Promise<{
     if (cleanBudgets.length > 0) await db.budgets.bulkAdd(cleanBudgets);
     if (cleanReallocations.length > 0) await db.reallocations.bulkAdd(cleanReallocations);
     if (cleanFreedomSources.length > 0) await db.freedomSources.bulkAdd(cleanFreedomSources);
-    if (cleanUtilityProperties.length > 0) await db.utilityProperties.bulkAdd(cleanUtilityProperties);
-    if (cleanUtilityPaymentTypes.length > 0) await db.utilityPaymentTypes.bulkAdd(cleanUtilityPaymentTypes);
-    if (cleanUtilityRecords.length > 0) await db.utilityRecords.bulkAdd(cleanUtilityRecords);
+    if (cleanGoals.length > 0) await db.goals.bulkAdd(cleanGoals);
     
     if (cleanFreedomCurrencies.length > 0) {
       await db.freedomCurrencies.bulkAdd(cleanFreedomCurrencies);
@@ -748,10 +652,6 @@ export async function importDataFromJSON(jsonString: string): Promise<{
     }
   });
 
-  if (typeof window !== 'undefined' && (cleanUtilityProperties.length > 0 || cleanUtilityPaymentTypes.length > 0)) {
-    localStorage.setItem('utilities_seeded_v1', '1');
-  }
-
   return {
     expensesCount: cleanExpenses.length,
     categoriesCount: cleanCategories.length,
@@ -775,9 +675,7 @@ export async function resetDatabaseToDefault(): Promise<void> {
     db.freedomSources,
     db.freedomCurrencies,
     db.freedomSettings,
-    db.utilityProperties,
-    db.utilityPaymentTypes,
-    db.utilityRecords
+    db.goals
   ], async () => {
     await db.expenses.clear();
     await db.categories.clear();
@@ -787,14 +685,8 @@ export async function resetDatabaseToDefault(): Promise<void> {
     await db.freedomSources.clear();
     await db.freedomCurrencies.clear();
     await db.freedomSettings.clear();
-    await db.utilityProperties.clear();
-    await db.utilityPaymentTypes.clear();
-    await db.utilityRecords.clear();
+    await db.goals.clear();
   });
-
-  if (typeof window !== 'undefined') {
-    localStorage.removeItem('utilities_seeded_v1');
-  }
 
   // Заново наполняем базовыми справочниками
   await seedInitialData();

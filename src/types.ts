@@ -107,75 +107,24 @@ export interface FreedomSettings {
   calculationMethod?: 'PORTFOLIO_YIELD' | 'TRINITY_4PCT'; // Метод расчёта в виджете
 }
 
-export type TariffMode = 'flat' | 'tiered';
-
-export interface UtilityTierConfig {
-  tier1Limit: number; // e.g. 400
-  tier2Limit: number; // e.g. 750
-  tier1Rate: number;  // ₸ за ед. (до 400)
-  tier2Rate: number;  // ₸ за ед. (400–750)
-  tier3Rate: number;  // ₸ за ед. (более 750)
-}
-
-export interface UtilityTierBreakdown {
-  tier1Limit: number;
-  tier2Limit: number;
-  perPerson?: boolean;
-  residentsCount?: number;
-  perPersonTier1Limit?: number;
-  perPersonTier2Limit?: number;
-  tier1Units: number;
-  tier1Rate: number;
-  tier1Amount: number;
-  tier2Units: number;
-  tier2Rate: number;
-  tier2Amount: number;
-  tier3Units: number;
-  tier3Rate: number;
-  tier3Amount: number;
-}
-
-export interface UtilityProperty {
-  id?: number;
-  name: string;
-  address?: string;
-  areaSqm?: number;
-  residentsCount?: number; // Количество проживающих (чел.)
-  createdAt?: string;
-}
-
-export interface UtilityPaymentType {
-  id?: number;
-  name: string;
-  hasMeter: boolean;
-  unit: string; // 'кВт·ч', 'м³', 'Гкал', 'мес', 'м²', 'ед.', 'чел.'
-  currentTariff: number;
-  perPerson?: boolean; // Тарификация зависит от количества людей
-  tariffMode?: TariffMode;
-  tierConfig?: UtilityTierConfig;
-  color: string;
-  createdAt?: string;
-}
-
-export type UtilityRecordType = 'regular' | 'debt';
-
-export interface UtilityRecord {
-  id?: number;
-  propertyId: number;
-  paymentTypeId: number;
-  period: string; // 'YYYY-MM'
-  date: string; // 'YYYY-MM-DD'
-  recordType?: UtilityRecordType; // 'regular' (обычное начисление) | 'debt' (долг за прошлые месяцы)
-  hasMeter: boolean;
-  residentsCount?: number; // Кол-во людей при расчете
-  previousReading?: number;
-  currentReading?: number;
-  consumption?: number;
-  tariff: number;
-  tariffMode?: TariffMode;
-  tierBreakdown?: UtilityTierBreakdown;
+export interface GoalContribution {
+  id: string;
+  month: string; // 'YYYY-MM'
   amount: number;
-  isPaid: boolean;
+  date: string; // 'YYYY-MM-DD'
   note?: string;
+}
+
+export interface FinancialGoal {
+  id?: number;
+  title: string;
+  targetAmount: number;
+  currentAmount: number;
+  startDate: string; // 'YYYY-MM'
+  targetDate: string; // 'YYYY-MM'
+  color?: string;
+  note?: string;
+  contributions?: GoalContribution[];
   createdAt?: string;
+  updatedAt?: string;
 }
